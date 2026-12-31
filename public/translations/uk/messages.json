@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "Швидкі 2FA-коди у браузері: TOTP і двоетапна перевірка офлайн. Швидкий імпорт із Google Authenticator."

@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "ബ്രൗസറിൽ വേഗമേറിയ 2FA കോഡുകൾ: TOTP, ഓഫ്‌ലൈൻ ദ്വി-ഘട്ട പരിശോധന. Google Authenticator-ൽ നിന്ന് വേഗത്തിൽ ഇറക്കുമതി."

@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "Gyors 2FA-kódok a böngészőben: TOTP és kétlépcsős azonosítás offline. Gyors import a Google Authenticatorból."

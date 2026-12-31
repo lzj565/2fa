@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "브라우저에서 빠른 2FA 코드. TOTP·2단계 인증을 오프라인으로. Google Authenticator에서 간편 가져오기."

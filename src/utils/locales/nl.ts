@@ -2,7 +2,7 @@
 import type { TranslationStrings } from '../i18n-keys';
 
 const strings: TranslationStrings = {
-  "app.title": "2FA Local",
+  "app.title": "身份验证器",
   "header.faq": "FAQ",
   "header.settings": "Instellingen",
   "header.language": "Taal",

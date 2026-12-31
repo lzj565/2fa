@@ -1,4 +1,4 @@
-# 2FA Local
+# 身份验证器
 
 基于 [Authenticator.sh 的 Chrome 扩展](https://github.com/authenticator-sh/2fa) 1.16.8 的独立 MIT 分支。验证码在本机生成，添加和批量导入没有套餐数量限制。仍需遵守浏览器存储容量、文件格式及重复账号校验。
 
@@ -8,7 +8,7 @@
 
 1. 使用 Node.js 和 npm，在项目目录运行下方构建命令。已有构建产物时可直接使用 `dist/`。
 2. 打开 `chrome://extensions`，开启开发者模式，点击“加载已解压的扩展程序”，选择 `dist/`。若使用 ZIP，先解压并选择含 `manifest.json` 的目录。
-3. 确认扩展名为 **2FA Local**，ID 为 `bgiechefipooipihlkomlanniokogkph`。该 ID 由清单公钥固定，移动构建目录不会改变 ID。以后更新请在原目录重新构建并点击重新加载。
+3. 确认扩展名为 **身份验证器**，ID 为 `bgiechefipooipihlkomlanniokogkph`。该 ID 由清单公钥固定，移动构建目录不会改变 ID。以后更新请在原目录重新构建并点击重新加载。
 4. 从旧版迁移时先在原版导出密码保护的备份，妥善保存导出密码。在新版设置的备份页导入，核对账号数量和验证码，重新配置密码保护及 Passkey。确认可用前请保留原版和备份。旧版的 Chrome 同步数据、云备份、订阅和本地设置不会随新 ID 自动迁移。
 
 ## 隐私与联网

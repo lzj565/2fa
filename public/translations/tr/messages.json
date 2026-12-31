@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "Tarayıcıda hızlı 2FA kodları: TOTP ve çevrimdışı iki adımlı doğrulama. Google Authenticator'dan hızlı içe aktarma."

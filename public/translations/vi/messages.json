@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "Mã 2FA nhanh trong trình duyệt: TOTP và xác minh hai bước ngoại tuyến. Nhập nhanh từ Google Authenticator."

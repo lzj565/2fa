@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "በአሳሽ ውስጥ ፈጣን 2FA ኮዶች፦ TOTP እና የሁለት ደረጃ ማረጋገጫ ከመስመር ውጭ። ከGoogle Authenticator በፍጥነት ያስመጡ።"

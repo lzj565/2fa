@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "Codes 2FA rapides dans le navigateur : TOTP et validation en deux étapes hors ligne. Import depuis Google Authenticator."

@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "Mabilis na 2FA code sa browser: TOTP at two-step verification kahit offline. Mabilis na import mula sa Google Authenticator."

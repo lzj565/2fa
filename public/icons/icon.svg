@@ -1,13 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300">
-  <!-- White rounded square -->
-  <rect x="0" y="0" width="300" height="300" rx="50" fill="white"/>
-
-  <!-- Blue circle on white square -->
-  <circle cx="150" cy="150" r="125" fill="#4285F4"/>
-
-  <g transform="translate(150, 150) scale(5) translate(-14, -14)" fill="white">
-    <path d="M21.015,6.986c0,2.627-1.449,4.916-3.593,6.108c3.991,15.362,3.991,15.362,3.991,15.362s-13.619,0-14.144,0
-      c4.145-14.989,0,0,4.145-14.989C8.853,12.433,7.042,9.92,7.042,6.986C7.042,3.127,10.169,0,14.028,0
-      C17.888,0,21.015,3.127,21.015,6.986z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0.85" y2="1">
+      <stop stop-color="#4277ff"/>
+      <stop offset=".52" stop-color="#304de0"/>
+      <stop offset="1" stop-color="#2d24a6"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="96" height="96" rx="24" fill="url(#tile)"/>
+  <g stroke-width="9" stroke-linecap="round" fill="none">
+    <path d="M55 34.335 A31 31 0 1 0 93.665 73" stroke="#fff"/>
+    <path d="M72.8 34.275 A31 31 0 0 1 93.725 55.2" stroke="#59ffda"/>
   </g>
+  <path d="M58.6 67.6 A11 11 0 1 1 69.4 67.6 L72.5 78 Q73.4 81 70 81 H58 Q54.6 81 55.5 78 Z" fill="white"/>
 </svg>

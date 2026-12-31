@@ -1,6 +1,14 @@
-# 2FA Local privacy policy
+# 身份验证器 privacy policy
 
-2FA Local generates authentication codes in your browser. This independent extension has no developer account system, advertising, analytics, installation tracking, or developer-operated backup service. The publisher does not sell or use your information for advertising.
+身份验证器 generates authentication codes in your browser. This independent extension has no developer account system, advertising, analytics, installation tracking, or developer-operated backup service. The publisher does not sell or use your information for advertising.
+
+## Limited Use
+
+身份验证器's use and transfer of user data is limited to the purposes permitted by the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data), including its Limited Use requirements.
+
+- We use data only to provide or improve the user-facing authentication features described below. Site matching uses the current domain and local counts of account selections, copies and fills to suggest accounts and warn about look-alike sites.
+- We limit transfers to those necessary for these features, such as optional sync, user-initiated sharing and manual clock checks, or as otherwise permitted by the policy for security or legal obligations.
+- We do not sell user data, use it for advertising or credit decisions, or allow people working on the extension to read personal data except as permitted by the policy. Please use synthetic examples when requesting support.
 
 ## Data stored in your browser
 

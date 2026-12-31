@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "קודי 2FA מהירים בדפדפן: TOTP ואימות דו-שלבי גם ללא חיבור. ייבוא מהיר מ-Google Authenticator."

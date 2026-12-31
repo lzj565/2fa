@@ -7,7 +7,7 @@
 
 ## Chrome Web Store 自动发布
 
-首次创建商品必须使用 [开发者后台](https://chrome.google.com/webstore/devconsole)。在项目根目录运行以下命令，上传生成的 `authenticator-store-1.16.8.zip`。本地开发包带固定公钥，请勿混用。GitHub Actions 的 chrome-web-store 下载件有外层 ZIP，解压一次后上传内层文件。
+首次创建商品必须使用 [开发者后台](https://chrome.google.com/webstore/devconsole)。在项目根目录运行以下命令，上传生成的 `authenticator-store-1.16.11.zip`。本地开发包带固定公钥，请勿混用。GitHub Actions 的 chrome-web-store 下载件有外层 ZIP，解压一次后上传内层文件。
 
 ```sh
 npm ci
@@ -35,11 +35,11 @@ API v2 无法读取或修改商店可见性。CWS_VISIBILITY 仅作为人工核�
 
 ### 后续更新
 
-在 main 上选定已检查的提交并推送一个递增版本标签，例如首次发布 1.16.8 后执行以下命令。
+在 main 上选定已检查的提交并推送一个递增版本标签，例如首次发布 1.16.11 后执行以下命令。
 
 ```sh
-git tag v1.16.9
-git push origin v1.16.9
+git tag v1.16.12
+git push origin v1.16.12
 ```
 
 标签决定上传包的三段版本号，每段 0–65535。脚本只改 ZIP 内的清单，保留源码和本地构建版本。普通提交、PR、定时及手动运行均不会提交商店审核。发布任务先等待单元和浏览器测试成功，再上传 ZIP 并请求正常审核。PENDING_REVIEW 代表待审，审核通过后由商店自动发布。若已有版本待审或上传未确认，请先检查后台状态，不要重复提交。

@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "Rýchle 2FA kódy v prehliadači: TOTP a dvojstupňové overenie offline. Rýchly import z Google Authenticator."

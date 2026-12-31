@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "Snabba 2FA-koder i webbläsaren: TOTP och tvåstegsverifiering offline. Snabb import från Google Authenticator."

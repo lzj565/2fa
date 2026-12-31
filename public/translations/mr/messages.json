@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "ब्राउझरमध्ये जलद 2FA कोड: TOTP आणि ऑफलाइन द्वि-चरण पडताळणी. Google Authenticator मधून जलद आयात."

@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "ブラウザで高速な2FAコード。TOTP・二段階認証をオフラインで。Google Authenticator から簡単インポート。"

@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "Greiti 2FA kodai naršyklėje: TOTP ir dviejų etapų patvirtinimas neprisijungus. Greitas importas iš Google Authenticator."

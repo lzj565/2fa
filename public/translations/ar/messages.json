@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "رموز 2FA سريعة في متصفحك: TOTP والتحقق بخطوتين دون اتصال. استيراد سريع من Google Authenticator."

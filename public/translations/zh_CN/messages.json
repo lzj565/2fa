@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "浏览器中的快速 2FA 验证码：TOTP 两步验证，离线可用。可从 Google Authenticator 快速导入。"

@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "2FA Local"
+    "message": "身份验证器"
   },
   "appDesc": {
     "message": "Kiired 2FA-koodid brauseris: TOTP ja kaheastmeline kinnitamine võrguühenduseta. Kiire import Google Authenticatorist."
