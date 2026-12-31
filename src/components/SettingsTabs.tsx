@@ -145,9 +145,7 @@ interface SettingsPanelProps {
 
 /**
  * One tab's sections. Hidden rather than unmounted while another tab is up: a
- * password half typed into "Change password" survives a look at another tab,
- * cloud backup does not ask the server again on every return, and the Pro
- * card's "seen" is counted once per opening of Settings, as it was.
+ * password half typed into "Change password" survives a look at another tab.
  */
 export function SettingsPanel({ idBase, id, label, active, children }: SettingsPanelProps) {
   return (

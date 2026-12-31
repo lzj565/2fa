@@ -15,10 +15,7 @@ export interface Account {
   createdAt: number;
   /**
    * When this account was last changed on any device — added, renamed, moved,
-   * pinned — as stampNow on the device that changed it. What cloud sync
-   * compares (billing/cloud-merge.ts): the newer edit of one seed wins, and a
-   * deletion wins over an edit older than itself. Absent on records written
-   * before sync, which then count from `createdAt`.
+   * pinned — as stampNow on the device that changed it. Falls back to createdAt.
    *
    * Set in one place, mutateAccounts in storage.ts, for every record a change
    * adds or alters; never by the screens. Reordering the list leaves it alone:

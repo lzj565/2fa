@@ -63,7 +63,7 @@ export function settingsFromChanges(changes: StorageChanges, areaName: string): 
   }
   if (has(OPEN_MODE_KEY)) patch.openMode = readOpenMode(value(OPEN_MODE_KEY)) ?? 'popup';
   // These three default to on: only an explicit false turns them off.
-  if (has('syncEnabled')) patch.syncEnabled = value('syncEnabled') !== false;
+  if (has('syncEnabled')) patch.syncEnabled = value('syncEnabled') === true;
   if (has(QUICK_FILL_ENABLED_KEY)) patch.quickFill = value(QUICK_FILL_ENABLED_KEY) !== false;
   if (has('suggestionsEnabled')) patch.suggestions = value('suggestionsEnabled') !== false;
   if (has('siteWarnEnabled')) patch.siteWarn = value('siteWarnEnabled') !== false;

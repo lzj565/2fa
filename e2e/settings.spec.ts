@@ -35,7 +35,8 @@ test('Settings opens on General, and each of the four tabs shows its own section
     await expect(page.getByRole('tabpanel', { name: tab })).toBeVisible();
     // Under every tab, not at the end of one: what support asks for first.
     await expect(page.getByText(/^Version \d+\.\d+\.\d+/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Rate us' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Rate us' })).toHaveCount(0);
+    await expect(page.getByText('Pro', { exact: true })).toHaveCount(0);
     for (const [where, things] of Object.entries(places)) {
       for (const thing of things) {
         if (where === tab) await expect(thing).toBeVisible();

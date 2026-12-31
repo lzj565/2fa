@@ -55,12 +55,11 @@ export const test = base.extend<Fixtures>({
       headless: !process.env.HEADED,
       args: [`--disable-extensions-except=${EXTENSION_DIR}`, `--load-extension=${EXTENSION_DIR}`, ...browserArgs],
     });
-    // Nothing leaves the machine. The popup's clock check, the welcome tab the
-    // install opens and the banner images would otherwise make the result
-    // depend on hosts this suite does not own; with them refused, the clock
-    // check falls back to the local clock, which is what the code assertions
-    // compute against anyway.
-    await context.route(/^https?:\/\//, (route) => route.abort());
+    const outgoing: string[] = [];
+    await context.route(/^https?:\/\//, route => {
+      outgoing.push(new URL(route.request().url()).origin);
+      return route.abort();
+    });
     context.on('page', (page) => {
       page.on('pageerror', (error) => {
         if (page.url().startsWith('chrome-extension://')) pageErrors.push(`${page.url()}: ${error.message}`);
@@ -71,6 +70,7 @@ export const test = base.extend<Fixtures>({
 
     await context.close();
     rmSync(profile, { recursive: true, force: true });
+    expect(outgoing, 'unexpected external requests').toEqual([]);
   },
 
   serviceWorker: async ({ context }, use) => {

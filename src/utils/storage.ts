@@ -1,7 +1,7 @@
 import type { Account, EncryptedAccount, StoredAccount } from '@/types';
 import { isEncryptedAccount } from '@/types';
-import { ageOf, raiseClock, stampNow } from './clock';
-import { planCloudMerge, sameSyncedFields, versionStamp, type RemoteCopy } from './cloud-merge';
+import { ageOf, stampNow } from './clock';
+import { sameSyncedFields, versionStamp } from './account-version';
 import { decryptJson, encryptJson, fingerprintSecret } from './crypto';
 import {
   clearVaultMeta,
@@ -20,7 +20,7 @@ import {
 } from './vault';
 import { convertAllBackups, wipeAllBackups } from './auto-backup';
 import { isSyncEnabled, setSyncPreference } from './sync-preference';
-import { deletedHere, forgetDeleted, identityHash, markDeleted, readDeletionMarks } from './tombstones';
+import { deletedHere, forgetDeleted, markDeleted } from './tombstones';
 import { cleanSecret } from './totp';
 import {
   ImportRejectedError,
@@ -31,9 +31,6 @@ import {
   type ImportReport,
 } from './import-formats';
 import { withAccountsLock } from './write-lock';
-import { admit, type AddOrigin } from '@/billing/gate';
-import { reassertSyncedFacts } from '@/billing/state';
-import { openCodeFromVault, sealCodeUnderVault } from '@/billing/cloud-backup-code';
 
 const STORAGE_KEY = 'authenticator_accounts';
 const SYNC_OVERFLOW_KEY = 'syncOverflow';
@@ -85,8 +82,6 @@ export async function setSyncEnabled(enabled: boolean): Promise<void> {
       const meta = await getVaultMeta();
       if (meta) await saveVaultMeta(meta);
     });
-    // And the two billing facts turning sync off took with it.
-    await reassertSyncedFacts();
     return;
   }
 
@@ -103,11 +98,8 @@ export async function setSyncEnabled(enabled: boolean): Promise<void> {
   // purge repeating on every later save here, as it used to: each time a
   // sync-on machine pushed, the next rename on this one wiped it again, so the
   // other machines effectively had no cloud copy at all.
-  // The billing facts that ride along in sync (billing/state.ts) go too —
-  // the cloud backup code among them: "removed from Google's servers" is about
-  // everything we put there.
   await chrome.storage.sync
-    .remove([...(await syncKeysInUse()), VAULT_META_KEY, 'billingLegacy', 'billingLicenseKey', 'cloudBackupCode'])
+    .remove([...(await syncKeysInUse()), VAULT_META_KEY])
     .catch(() => {});
 }
 
@@ -775,7 +767,7 @@ interface Retired {
   /**
    * The deletion is stamped after this: later than the version it removes,
    * whatever this device's clock says, so cloud sync never ranks the deletion
-   * below what it deleted (cloud-merge.ts).
+   * below what it deleted (account-version.ts).
    */
   after?: number;
 }
@@ -1096,22 +1088,6 @@ export async function getAccounts(): Promise<Account[]> {
   return decodeAccounts(await getStoredAccounts());
 }
 
-/**
- * How many accounts this device holds, and in how many groups, from local
- * storage alone. For the
- * billing check-in: a full read merges sync and starts the sync download
- * window, and the service worker checks in at install time — before a new
- * computer has received its synced accounts. Started there, the window had
- * run out by the time they arrived, and the first account added by hand could
- * then overwrite the only cloud copy. Throws like getAccounts (locked vault).
- */
-export async function countLocalAccounts(): Promise<{ accounts: number; groups: number }> {
-  const accounts = await decodeAccounts(await readLocalRecords());
-  // Distinct names as the popup's filter shows them (trimmed, blank = ungrouped).
-  const groups = new Set(accounts.map(account => account.group?.trim()).filter(Boolean));
-  return { accounts: accounts.length, groups: groups.size };
-}
-
 export interface SaveOptions {
   /** Set by callers that legitimately remove accounts. */
   allowShrink?: boolean;
@@ -1367,8 +1343,6 @@ async function mutateAccounts<T>(
   apply: Apply<T>,
   options: SaveOptions & {
     beforeSave?: (result: T) => Promise<void>;
-    /** Cloud sync's own writes: the stamps it sets are other devices' edits, not this one's. */
-    keepStamps?: boolean;
   } = {}
 ): Promise<T> {
   let wrote = false;
@@ -1384,7 +1358,7 @@ async function mutateAccounts<T>(
       const decoded = await decodeHeld(stored);
       const { accounts: applied, result } = apply(decoded.accounts, stored, decoded.seedOf);
       if (applied === null) return result;
-      const accounts = options.keepStamps ? applied : stampChanges(decoded.accounts, applied, await stampNow());
+      const accounts = stampChanges(decoded.accounts, applied, await stampNow());
 
       await options.beforeSave?.(result);
       try {
@@ -1408,13 +1382,8 @@ async function mutateAccounts<T>(
 
 /**
  * False when the seed was already here, so nothing was written.
- *
- * `origin` is required: an account added by the person counts against the
- * free limit (billing/gate.ts), an undone delete does not. The check runs here,
- * inside the lock that every window shares, so two windows cannot both take
- * the last free slot. It throws AccountLimitError before anything is written.
  */
-export async function addAccount(account: Account, origin: AddOrigin): Promise<boolean> {
+export async function addAccount(account: Account): Promise<boolean> {
   return mutateAccounts(accounts => {
     // Deduplicated like every other way in, which this one was not.
     //
@@ -1437,7 +1406,6 @@ export async function addAccount(account: Account, origin: AddOrigin): Promise<b
       next[at] = asSteam(accounts[at], account);
       return { accounts: next, result: true };
     }
-    admit(origin, accounts.length, 1);
     // At the top: the account just added is the one the person is about to
     // type a code from, and at the bottom of a long list it was out of sight.
     return { accounts: [account, ...accounts], result: true };
@@ -1446,23 +1414,20 @@ export async function addAccount(account: Account, origin: AddOrigin): Promise<b
 
 export async function addMultipleAccounts(
   newAccounts: Account[],
-  origin: AddOrigin,
   options: { continuesBatch?: boolean } = {}
-): Promise<{ added: number; skipped: number; total: number; updated: number; leftOut: number }> {
+): Promise<{ added: number; skipped: number; total: number; updated: number }> {
   return mutateAccounts((accounts, stored) => {
     const merged = mergeIncoming(newAccounts, accounts, stored, 'added');
-    const limited = withinLimit(merged, accounts.length, origin);
-    const admitted = options.continuesBatch
-      ? { ...limited, accounts: belowRecent(limited.accounts, limited.added, accounts) }
-      : limited;
+    const ordered = options.continuesBatch
+      ? { ...merged, accounts: belowRecent(merged.accounts, merged.added, accounts) }
+      : merged;
     const result = {
-      added: admitted.added,
+      added: ordered.added,
       skipped: newAccounts.length - merged.added - merged.updated,
       total: newAccounts.length,
       updated: merged.updated,
-      leftOut: merged.added - admitted.added,
     };
-    return { accounts: admitted.accounts, result };
+    return { accounts: ordered.accounts, result };
   });
 }
 
@@ -1490,18 +1455,6 @@ function belowRecent(merged: Account[], added: number, before: Account[]): Accou
   return [...rest.slice(0, at), ...fresh, ...rest.slice(at)];
 }
 
-/**
- * The merged list cut to what the limit admits. New accounts are the head of
- * the merged list (mergeIncoming puts them first, in order), so keeping the
- * first `n` of them is keeping the first `n` the person brought — the order of
- * the file, or of the export QR. Upgrades of accounts already here are not new
- * accounts and always stay.
- */
-function withinLimit(merged: Merged, count: number, origin: AddOrigin): { accounts: Account[]; added: number } {
-  const keep = admit(origin, count, merged.added, merged.updated);
-  if (keep >= merged.added) return { accounts: merged.accounts, added: merged.added };
-  return { accounts: [...merged.accounts.slice(0, keep), ...merged.accounts.slice(merged.added)], added: keep };
-}
 
 export async function reorderAccounts(accountIds: string[]): Promise<void> {
   await mutateAccounts(accounts => {
@@ -1785,7 +1738,7 @@ export async function exportAccounts(): Promise<string> {
   return JSON.stringify(accounts, null, 2);
 }
 
-export async function importAccounts(jsonData: string, origin: AddOrigin): Promise<ImportReport & { leftOut: number }> {
+export async function importAccounts(jsonData: string): Promise<ImportReport> {
   let file: ImportFile;
   try {
     // Our own plain export, a bare array from before 1.2, or another
@@ -1801,7 +1754,7 @@ export async function importAccounts(jsonData: string, origin: AddOrigin): Promi
     throw new ImportRejectedError('unknown-format');
   }
 
-  return await importAccountList(file.entries, origin, file);
+  return await importAccountList(file.entries, file);
 }
 
 export interface ImportResult {
@@ -1833,9 +1786,8 @@ function normalizeImported(entry: unknown, index: number): Account | null {
  */
 export async function importAccountList(
   importedAccounts: unknown[],
-  origin: AddOrigin,
   from: Partial<Omit<ImportFile, 'entries'>> = {}
-): Promise<ImportReport & { updated: number; leftOut: number }> {
+): Promise<ImportReport & { updated: number }> {
   if (!Array.isArray(importedAccounts)) {
     throw new Error('Invalid format');
   }
@@ -1850,23 +1802,21 @@ export async function importAccountList(
   if (usable.length === 0) {
     // An empty file. Nothing to write, and saving the list over itself would
     // cost a sync push for nothing.
-    return { added: 0, updated: 0, alreadyHere: 0, unreadable, unsupported, leftOut: 0 };
+    return { added: 0, updated: 0, alreadyHere: 0, unreadable, unsupported };
   }
 
   // De-duplicated within the file too, and ids that collide reassigned: see
   // mergeIncoming.
   return mutateAccounts((existingAccounts, stored) => {
     const merged = mergeIncoming(usable, existingAccounts, stored, 'imported');
-    const admitted = withinLimit(merged, existingAccounts.length, origin);
     const result = {
-      added: admitted.added,
+      added: merged.added,
       updated: merged.updated,
       alreadyHere: usable.length - merged.added - merged.updated,
       unreadable,
       unsupported,
-      leftOut: merged.added - admitted.added,
     };
-    return { accounts: admitted.accounts, result };
+    return { accounts: merged.accounts, result };
   });
 }
 
@@ -1936,125 +1886,6 @@ export async function restoreFromSnapshot(records: StoredAccount[]): Promise<Res
   });
 }
 
-export interface CloudMergeResult {
-  added: number;
-  updated: number;
-  removed: number;
-}
-
-/** What a cloud copy holds, as it came out of decryption: nothing in it is trusted yet. */
-export interface RawCloudCopy {
-  accounts: unknown[];
-  deleted: unknown;
-}
-
-/** Marks more than this in one copy are not a list someone made by deleting accounts. */
-const MAX_REMOTE_MARKS = 5000;
-
-/**
- * Fold other devices' cloud copies into this list (utils/cloud-merge.ts):
- * their newer edits, the accounts they added, and the deletions they made.
- *
- * Each account read the way an import reads one — a copy is a file another
- * device wrote, possibly a newer build — with its `updatedAt` kept, which the
- * import does not. Then decided under the accounts lock on a fresh read, and
- * written like any change: a deletion that arrives retires every stored copy
- * of the seed, before the write, so Chrome sync cannot put it back — and with
- * the moment of the deletion itself, not of its arrival.
- *
- * `since`: when this device started syncing; its deletions before that are
- * left out of the comparison.
- *
- * Throws VaultLockedError while protection is locked: nothing can be compared.
- */
-export async function applyCloudMerge(copies: RawCloudCopy[], options: { since: number }): Promise<CloudMergeResult> {
-  const remotes: RemoteCopy[] = copies.map(copy => {
-    const accounts: Account[] = [];
-    for (const [index, entry] of copy.accounts.entries()) {
-      const account = normalizeImported(entry, index);
-      if (!account) continue;
-      const raw = entry as { updatedAt?: unknown; createdAt?: unknown };
-      // The import fills a missing createdAt with now; here that would make an
-      // account of unknown age look brand new and win over a deletion.
-      if (!(typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt) && raw.createdAt > 0)) account.createdAt = 0;
-      if (typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt) && raw.updatedAt > 0) account.updatedAt = raw.updatedAt;
-      accounts.push(account);
-    }
-    const deleted: Record<string, number> = {};
-    if (copy.deleted && typeof copy.deleted === 'object' && !Array.isArray(copy.deleted)) {
-      for (const [hash, at] of Object.entries(copy.deleted as Record<string, unknown>).slice(0, MAX_REMOTE_MARKS)) {
-        if (typeof at === 'number' && Number.isFinite(at) && at > 0) deleted[hash] = at;
-      }
-    }
-    return { accounts, deleted };
-  });
-
-  // Whatever this device does next is later than anything it has just read
-  // (clock.ts raiseClock): a clock behind another device's must not stamp a
-  // deletion below the version it deletes.
-  let newest = 0;
-  for (const remote of remotes) {
-    for (const account of remote.accounts) newest = Math.max(newest, account.updatedAt ?? 0);
-    for (const at of Object.values(remote.deleted)) newest = Math.max(newest, at);
-  }
-  if (newest > 0) await raiseClock(newest);
-
-  // The hashes the merge compares, worked out before the lock: hashing is
-  // async and the decision under the lock is not. An account added here in
-  // between has none, and no deletion applies to it — it is newer than any.
-  const local = await getAccounts();
-  // This device's own deletions from before it started syncing are its own
-  // business, both ways: they are not sent (cloud-backup.ts), and they do not
-  // keep the other devices' accounts out — joining means getting the list.
-  const localDeleted = Object.fromEntries(Object.entries(await readDeletionMarks()).filter(([, at]) => at >= options.since));
-  const before = new Set(local.map(account => secretKey(account.secret)));
-  const hashes = new Map<string, string>();
-  for (const account of [...local, ...remotes.flatMap(remote => remote.accounts)]) {
-    const key = secretKey(account.secret);
-    if (key && !hashes.has(key)) hashes.set(key, await identityHash(key));
-  }
-
-  const outcome = await mutateAccounts<{ result: CloudMergeResult; retired: { retired: Retired; at: number }[] }>(
-    (accounts, stored, seedOf) => {
-      const plan = planCloudMerge({
-        local: accounts,
-        localDeleted,
-        remotes,
-        seedKey: secretKey,
-        hashOf: key => hashes.get(key),
-        usedIds: new Set(stored.filter(isUsableRecord).map(record => record.id)),
-        // Here at the first read and gone now: deleted meanwhile, its mark too
-        // new for the marks read above. Adding it back would also erase that
-        // mark (writeAccounts forgets the marks of what it adds).
-        skipAdd: key => before.has(key) && !accounts.some(account => secretKey(account.secret) === key),
-        removalSince: options.since,
-      });
-      if (!plan) return { accounts: null, result: { result: { added: 0, updated: 0, removed: 0 }, retired: [] } };
-      return {
-        accounts: plan.accounts,
-        result: {
-          result: { added: plan.added, updated: plan.updated, removed: plan.removed.length },
-          retired: plan.removed.map(({ account, at }) => ({
-            retired: retiredCopies(stored, seedOf, account.id, secretKey(account.secret)),
-            at,
-          })),
-        },
-      };
-    },
-    {
-      keepStamps: true,
-      // Removes accounts only through the deletions the plan names — absence
-      // never removes anything (cloud-merge.ts) — so the shrink guard, which
-      // cannot tell those from a partial read, steps aside as for a delete.
-      allowShrink: true,
-      awaitSync: true,
-      beforeSave: async ({ retired }) => {
-        for (const { retired: copies, at } of retired) await markRetired(copies, at);
-      },
-    }
-  );
-  return outcome.result;
-}
 
 /**
  * Whether `incoming` is a Steam Guard account the list holds as plain TOTP.
@@ -2360,10 +2191,6 @@ export async function prepareVault(password: string): Promise<PreparedVault> {
     // which services the user holds, and which group they filed them under.
     await chrome.storage.local.remove([USAGE_HISTORY_KEY, ACTIVE_GROUP_KEY]).catch(() => {});
 
-    // And cloud backup's code: with it and this install's id, the copies on our
-    // server open without the password. Sealed now, while the key is in hand —
-    // not later, when something happens to read it.
-    await sealCodeUnderVault(masterKeyBytes, meta.vaultId);
   };
 
   // The whole commit under the accounts lock. Unlocked, an add in the scanner
@@ -2490,9 +2317,6 @@ export async function disableVault(password: string): Promise<void> {
       await retryOperation(() => writeStamped(opened));
     }
 
-    // Cloud backup's code was sealed under this vault; once its metadata is
-    // gone nothing could open it, and backups would stop without a word.
-    await openCodeFromVault(masterKeyBytes, meta.vaultId);
 
     await clearVaultMeta();
   });

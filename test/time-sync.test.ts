@@ -372,11 +372,11 @@ export async function run(): Promise<void> {
     await settle(TRUE_MS);
     renewed.restore();
     check('the step drops the correction at once', afterJump === 0, String(afterJump));
-    check('and sets off a new measurement', renewed.calls.length > 0, `${renewed.calls.length} calls`);
+    check('a clock jump does not start a network request', renewed.calls.length === 0);
     check('which finds nothing left to correct', (await offsetAt(TRUE_MS)) === 0);
   }
 
-  scenario('A page left open renews its correction, and drops it when it cannot');
+  scenario('A correction expires without an automatic network request');
   await fresh();
   {
     const start = TRUE_MS - SLOW;
@@ -384,10 +384,6 @@ export async function run(): Promise<void> {
     await at(start, () => timeSync.checkTimeSync());
     measured.restore();
 
-    // The side panel is open for days. Near the end of a correction's life it
-    // asks for a new measurement, so a healthy one never lapses. The clock is
-    // simply read later here — no jump — while the monotonic clock stands
-    // still, so the renewal is set off by age alone.
     const nearEnd = 4.5 * 60_000;
     const renewal = stubFetch(honest(TRUE_MS + nearEnd));
     const stillApplied = await at(start + nearEnd, async () => {
@@ -397,8 +393,7 @@ export async function run(): Promise<void> {
     await settle(start + nearEnd);
     renewal.restore();
     check('it still applies near the end', stillApplied === SLOW, String(stillApplied));
-    check('and a renewal was asked for', renewal.calls.length > 0, `${renewal.calls.length} calls`);
-    check('and written down as new', (areas.local.timeOffsetMs as any)?.at === start + nearEnd);
+    check('reading codes does not renew the correction', renewal.calls.length === 0);
 
     // Past its life with nothing to renew it — offline — it goes, rather than
     // being applied for as long as the page stays open.
@@ -410,7 +405,7 @@ export async function run(): Promise<void> {
     await settle(start + nearEnd);
     offline.restore();
     check('a correction past its life is dropped', expired === 0, String(expired));
-    check('and the failed renewal leaves it dropped', (await offsetAt(start + nearEnd)) === 0);
+    check('expiry does not make network requests', offline.calls.length === 0);
   }
   // ---- Pages that stay open ------------------------------------------------
   //
@@ -466,149 +461,19 @@ export async function run(): Promise<void> {
 
   const turn = (ms = 30) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-  // The side panel measured, and four and a half minutes later asked for a
-  // renewal while the Wi-Fi was down. The failure used to clear a correction
-  // with a minute of life left — and 0 being the one value that asks for no
-  // renewal, nothing measured again for as long as the panel stayed open.
-  scenario('A renewal that fails keeps a correction this page is still watching');
-  await fresh();
-  {
-    const clocks = steadyClocks(TRUE_MS - SLOW);
-    try {
-      const measured = stubFetch(honest(TRUE_MS));
-      await timeSync.checkTimeSync();
-      measured.restore();
-      const measuredAt = (areas.local.timeOffsetMs as any)?.at;
-      check('the drift is corrected', Math.abs(totp.getTimeOffsetMs() - SLOW) < 2_000);
-
-      clocks.advance(4.5 * 60_000);
-      const offline = stubFetch({});
-      totp.getTimeOffsetMs();
-      await turn();
-      const renewalCalls = offline.calls.length;
-      check('a renewal was attempted', renewalCalls > 0, `${renewalCalls} calls`);
-      // The side panel reads the correction every second; the failed renewal
-      // must not be asked for again on every one of them.
-      for (let i = 0; i < 10; i++) {
-        clocks.advance(1_000);
-        totp.getTimeOffsetMs();
-        await turn(0);
-      }
-      offline.restore();
-      check('and not asked for again on every read', offline.calls.length === renewalCalls, `${offline.calls.length} calls`);
-      const kept = totp.getTimeOffsetMs();
-      check('the failed renewal leaves the correction in force', Math.abs(kept - SLOW) < 2_000, String(kept));
-      check('without restamping it as new', (areas.local.timeOffsetMs as any)?.at === measuredAt);
-
-      const status = await timeSync.getClockStatus();
-      check(
-        'and Settings says it is corrected, not "unknown, device clock as-is"',
-        status.state === 'off' && status.corrected,
-        JSON.stringify(status)
-      );
-      check('and the banner stays up', (await timeSync.getTimeSyncNotice()) !== null);
-
-      clocks.advance(60_000);
-      const stillOffline = stubFetch({});
-      const lapsed = totp.getTimeOffsetMs();
-      await turn();
-      stillOffline.restore();
-      check('past its own life it lapses all the same', lapsed === 0, String(lapsed));
-    } finally {
-      clocks.restore();
-    }
-  }
-
-  scenario('A page left open measures again when the network comes back');
-  await fresh();
-  {
-    const clocks = steadyClocks(TRUE_MS - SLOW);
-    const timers = holdTimers(60_000);
-    const events: Record<string, () => void> = {};
-    (globalThis as any).addEventListener = (type: string, listener: () => void) => {
-      events[type] = listener;
-    };
-    (globalThis as any).removeEventListener = (type: string) => {
-      delete events[type];
-    };
-    const readings: Array<{ confident: boolean; synced: boolean }> = [];
-    const stop = timeSync.watchClock((result) => readings.push(result));
-    try {
-      const offline = stubFetch({});
-      await timeSync.checkTimeSync();
-      check('the reading is handed to the page', readings.length === 1 && !readings[0].confident);
-      check(
-        'and a retry is lined up a minute out',
-        timers.held.length === 1 && timers.held[0].delay === 60_000,
-        timers.held.map((t) => t.delay).join()
-      );
-
-      // Still down: each retry waits longer, never more than five minutes.
-      const delays: number[] = [];
-      for (let i = 0; i < 4; i++) {
-        timers.held.shift()!.run();
-        await turn();
-        delays.push(timers.held[0]?.delay ?? -1);
-      }
-      offline.restore();
-      check('backing off to five minutes', delays.join() === '120000,240000,300000,300000', delays.join());
-
-      // The network returns, and the page does not sit out the backoff.
-      const back = stubFetch(honest(TRUE_MS));
-      events.online?.();
-      await turn();
-      back.restore();
-      check('the sources are asked at once', back.calls.length > 0, `${back.calls.length} calls`);
-      const restored = totp.getTimeOffsetMs();
-      check('the correction is back', Math.abs(restored - SLOW) < 2_000, String(restored));
-      const last = readings[readings.length - 1];
-      check('the page hears about it', last?.confident === true && last?.synced === false);
-      check('and no retry is left behind', timers.held.length === 0, String(timers.held.length));
-    } finally {
-      stop();
-      timers.restore();
-      clocks.restore();
-    }
-    check('stopping the watch removes its listener', events.online === undefined);
-    delete (globalThis as any).addEventListener;
-    delete (globalThis as any).removeEventListener;
-  }
-
-  // A popup opened more than five minutes after the last one finds its stored
-  // correction expired, and drew uncorrected codes for the second or three the
-  // new measurement took — codes from the clock that needed correcting.
-  scenario('A page opened after a correction lapsed shows the clock being checked');
+  scenario('Expired corrections do not delay offline codes, and manual checks still work');
   await fresh();
   {
     await at(TRUE_MS - SLOW, () => totp.persistTimeOffset(SLOW));
-    let notified = 0;
-    const unsubscribe = totp.subscribeTimeOffset(() => notified++);
     const opened = TRUE_MS - SLOW + 10 * 60_000;
-    const timers = holdTimers(5_000);
-    try {
-      await at(opened, () => totp.loadTimeOffset());
-      check('codes wait for the measurement', totp.isTimeOffsetPending());
-      await turn(0);
-      check('and whoever draws them is told', notified > 0, String(notified));
+    await at(opened, () => totp.loadTimeOffset());
+    check('offline codes are ready immediately', !totp.isTimeOffsetPending());
 
-      const stub = stubFetch(honest(TRUE_MS + 10 * 60_000));
-      await at(opened, () => timeSync.checkTimeSync());
-      stub.restore();
-      check('the measurement ends the wait', !totp.isTimeOffsetPending());
-      check('with the correction back', Math.abs((await offsetAt(opened)) - SLOW) < 2_000);
-
-      // Nothing ever measures: the wait is bounded, never permanent.
-      const muchLater = opened + 20 * 60_000;
-      await at(muchLater, () => totp.loadTimeOffset());
-      check('pending again on the next stale open', totp.isTimeOffsetPending());
-      const cap = timers.held.find((t) => t.delay <= 5_000);
-      check('with a limit of five seconds', cap !== undefined, timers.held.map((t) => t.delay).join());
-      cap?.run();
-      check('after which codes are drawn regardless', !totp.isTimeOffsetPending());
-    } finally {
-      timers.restore();
-      unsubscribe();
-    }
+    const stub = stubFetch(honest(TRUE_MS + 10 * 60_000));
+    await at(opened, () => timeSync.recheckClock());
+    stub.restore();
+    check('the measurement ends the wait', !totp.isTimeOffsetPending());
+    check('with the correction back', Math.abs((await offsetAt(opened)) - SLOW) < 2_000);
 
     await fresh();
     areas.local.timeOffsetMs = 300_000;

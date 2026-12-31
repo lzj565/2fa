@@ -47,24 +47,10 @@ import {
   isVaultEnabled,
   stageKeyHandoff,
   unlockWithPasskey,
-  WrongPasswordError,
 } from '@/utils/vault';
-import { track } from '@/billing/events';
 
 type Mode = 'register' | 'unlock';
 
-/**
- * Why a ceremony ended without a key, as reported in `passkey_fail`: a kind,
- * never anything about the passkey or the vault.
- */
-type FailReason =
-  | 'no_api' // no WebAuthn in this browser at all
-  | 'no_prf' // the authenticator answered, but with nothing to unlock with
-  | 'cancelled' // the prompt was dismissed, or held no matching passkey
-  | 'no_vault' // password protection is off
-  | 'not_linked' // unlock asked for, no passkey linked
-  | 'wrong_key' // a passkey answered, but not the one that wrapped this vault
-  | 'other';
 
 type Status =
   | { kind: 'working' }
@@ -173,20 +159,14 @@ export default function App() {
 
   const run = useCallback(async () => {
     setStatus({ kind: 'working' });
-    // Queued for the next sync; never awaited, since reporting must not hold up
-    // or break the thing reported. The OS comes with the install's own sync.
-    const fail = (reason: FailReason, extra?: { left_behind: boolean }) =>
-      void track('passkey_fail', { mode, reason, ...extra });
 
     if (!isPasskeyApiAvailable()) {
-      fail('no_api');
       setStatus({ kind: 'unsupported', noPrf: false, leftBehind: false });
       return;
     }
 
     try {
       if (!(await isVaultEnabled())) {
-        fail('no_vault');
         setStatus({ kind: 'error', messageKey: 'vault.passkey.needsUnlock' });
         return;
       }
@@ -231,14 +211,12 @@ export default function App() {
         // becomes a stored wrapper that opens nothing.
         await attachPasskey(masterKey, credentialId, prfSalt, prfOutput, label, taken.vaultId);
         registration.current = null;
-        void track('passkey_added');
         setStatus({ kind: 'done' });
         return;
       }
 
       const registered = await getVaultPasskey();
       if (!registered) {
-        fail('not_linked');
         setStatus({ kind: 'error', messageKey: 'vault.passkey.failed' });
         return;
       }
@@ -268,7 +246,6 @@ export default function App() {
     } catch (error) {
       console.error('Passkey ceremony failed:', error);
       if (error instanceof PasskeyCancelledError) {
-        fail('cancelled');
         setStatus({ kind: 'error', messageKey: 'vault.passkey.cancelled' });
         return;
       }
@@ -277,11 +254,9 @@ export default function App() {
       // the way out for the user is the same.
       if (error instanceof PasskeyUnsupportedError || error instanceof PasskeyNoPrfError) {
         const leftBehind = error instanceof PasskeyNoPrfError && error.leftBehind;
-        fail('no_prf', mode === 'register' ? { left_behind: leftBehind } : undefined);
         setStatus({ kind: 'unsupported', noPrf: true, leftBehind });
         return;
       }
-      fail(error instanceof WrongPasswordError ? 'wrong_key' : 'other');
       setStatus({ kind: 'error', messageKey: 'vault.passkey.failed' });
     }
   }, [mode, t]);

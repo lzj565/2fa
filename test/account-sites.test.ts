@@ -146,34 +146,15 @@ export async function run(): Promise<void> {
     const file = buildPlainBackupFile([{ ...GITHUB, sites: ['github.com'] }]);
     check('the backup file carries them', file.includes('"github.com"'));
     await resetState();
-    await storage.importAccounts(file, { kind: 'import' });
+    await storage.importAccounts(file);
     check('and reading it back restores them', JSON.stringify((await storage.getAccounts())[0]?.sites) === '["github.com"]', JSON.stringify(await storage.getAccounts()));
   }
 
   scenario('Sync carries sites like any other edit');
   {
-    const { planCloudMerge, sameSyncedFields } = await import('@/utils/cloud-merge');
+    const { sameSyncedFields } = await import('@/utils/account-version');
     check('a different list is a different version', !sameSyncedFields({ ...GITHUB, sites: ['a.com'] }, { ...GITHUB, sites: ['b.com'] }));
     check('an empty list and none are the same', sameSyncedFields({ ...GITHUB, sites: [] }, { ...GITHUB }));
-    const seedKey = (secret: string) => secret;
-    const plan = planCloudMerge({
-      local: [{ ...GITHUB, updatedAt: 5_000 }],
-      localDeleted: {},
-      remotes: [{ accounts: [{ ...GITHUB, id: 'x', sites: ['github.com'], updatedAt: 6_000 }], deleted: {} }],
-      seedKey,
-      hashOf: key => `h:${key}`,
-      usedIds: new Set(),
-    });
-    check('a newer edit brings its sites', JSON.stringify(plan?.accounts[0]?.sites) === '["github.com"]', JSON.stringify(plan?.accounts[0]));
-    const cleared = planCloudMerge({
-      local: [{ ...GITHUB, sites: ['github.com'], updatedAt: 5_000 }],
-      localDeleted: {},
-      remotes: [{ accounts: [{ ...GITHUB, id: 'x', updatedAt: 6_000 }], deleted: {} }],
-      seedKey,
-      hashOf: key => `h:${key}`,
-      usedIds: new Set(),
-    });
-    check('and a newer edit that removed them removes them', cleared !== null && !('sites' in cleared.accounts[0]));
   }
 
   await resetState();

@@ -250,37 +250,20 @@ if (workerPath) {
   console.log(`service worker graph: ${[...seen].map(rel).join(", ")}`);
 }
 
-// --- billing: a store build trusts production and nothing else --------------------
-//
-// The signing keys a build trusts and the server it talks to are chosen at
-// build time (src/billing/config.ts, keys.ts). A store build carrying the
-// preview or test key would accept licenses signed by a key that sits in a
-// developer's .secrets folder or in this repository; one pointed at localhost
-// would never reach the server at all. Both are one wrong environment variable
-// away, so the built code is searched for them. Pass `--billing=test` or
-// `--billing=preview` for builds that are meant to carry them.
-
-{
-  const billingFlag = process.argv.find(arg => arg.startsWith("--billing="))?.slice("--billing=".length);
-  const allowed = billingFlag ?? (OUT.endsWith(".e2e-build") ? "test" : "production");
-  const forbidden: [string, string][] =
-    allowed === "production"
-      ? [
-          ["test-only", "the test signing key"],
-          ["prev-2026", "the preview signing key"],
-          ["localhost:3100", "the local billing server"],
-          ["127.0.0.1:3199", "the e2e billing server"],
-        ]
-      : [];
-  const scripts = walk(OUT).filter(path => path.endsWith(".js"));
-  for (const [needle, what] of forbidden) {
-    const hit = scripts.find(path => (readText(path) ?? "").includes(needle));
-    if (hit) problem(`store build carries ${what} ("${needle}") in ${rel(hit)}`);
+// Offline build invariants. Inspect the shipped code, including lazy chunks.
+if (!manifest?.key || manifest.externally_connectable) problem('Expected an independent key and no website messaging');
+if (!isFile(join(OUT, 'LICENSE'))) problem('Missing MIT license');
+for (const file of walk(OUT)) {
+  if (file.endsWith('.pem')) problem('Unexpected key file in build');
+  if (!/\.(js|html|json)$/.test(file)) continue;
+  const source = readText(file) ?? '';
+  for (const forbidden of [
+    'api.authenticator.sh', 'authenticator.sh/welcome', 'authenticator.sh/uninstall',
+    'billingEvents', 'billingInstall', 'setUninstallURL', 'onMessageExternal',
+    'ebhcbenbgjmaebpgbldimndmfomjmphd', 'BEGIN PRIVATE KEY', 'checkout.stripe.com',
+  ]) {
+    if (source.includes(forbidden)) problem(`Unexpected ${forbidden} in ${rel(file)}`);
   }
-  if (allowed === "production" && !scripts.some(path => (readText(path) ?? "").includes("https://api.authenticator.sh"))) {
-    problem("store build does not talk to https://api.authenticator.sh");
-  }
-  console.log(`billing: checked as a ${allowed} build`);
 }
 
 // --- verdict --------------------------------------------------------------------

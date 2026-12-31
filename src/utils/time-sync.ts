@@ -5,7 +5,7 @@ import {
   keepWitnessedTimeOffset,
   persistTimeOffset,
   setTimeOffsetMs,
-  setTimeOffsetRefresher,
+  markPending,
   settleTimeOffset,
 } from './totp';
 
@@ -287,7 +287,7 @@ export interface ClockStatus {
   corrected: boolean;
 }
 
-/** The status to show for a reading already in hand — what watchClock hands a page. */
+/** The status to show for a reading already in hand. */
 export function clockStatusOf(measured: TimeSyncResult): ClockStatus {
   const result = shownResult(measured);
   // `corrected` is read off what code generation is doing, not derived from
@@ -310,12 +310,13 @@ export async function getClockStatus(): Promise<ClockStatus> {
 }
 
 /** Measure now, ignoring the cache. */
-async function remeasure(): Promise<TimeSyncResult> {
+export async function remeasure(): Promise<TimeSyncResult> {
   await chrome.storage.local.remove(CACHE_KEY).catch(() => {});
   // Drop any measurement already in flight: it read the cache before we cleared
   // it, so handing the user its answer would make "check now" a button that
   // returns the very reading they pressed it to replace.
   inFlight = null;
+  markPending();
   return checkTimeSync();
 }
 
@@ -324,23 +325,13 @@ export async function recheckClock(): Promise<ClockStatus> {
   return clockStatusOf(await remeasure());
 }
 
-// Renewal for pages that stay open: totp.ts asks shortly before a correction
-// lapses, and again the moment it notices the clock was stepped under it. The
-// cache is bypassed on purpose — it holds the very measurement being renewed.
-setTimeOffsetRefresher(remeasure);
 
-// One measurement per popup open, however many callers ask. The banner and the
-// settings line both want the answer, and without this they race each other
-// into two independent rounds of network requests on every open.
+// The manual clock check shares one measurement between concurrent callers.
 let inFlight: Promise<TimeSyncResult> | null = null;
 
 export async function checkTimeSync(): Promise<TimeSyncResult> {
   if (inFlight) return inFlight;
   const current = measure()
-    .then((result) => {
-      afterMeasurement(result);
-      return result;
-    })
     .finally(() => {
       // Superseded by "check now" or a renewal, it is not the answer anyone is
       // waiting for; the measurement that replaced it settles instead.
@@ -469,95 +460,4 @@ export async function noticeFor(measured: TimeSyncResult): Promise<number | null
   if (dismissed !== null && Math.abs(dismissed - offsetSeconds) < 60) return null;
 
   return offsetSeconds;
-}
-
-// ---- Pages that stay open ----------------------------------------------------
-//
-// The popup measures once and is gone in a minute. The side panel and the
-// floating window stay open for days, through Wi-Fi dropping, laptops sleeping
-// and the OS fixing the clock, and one measurement taken when they opened
-// described none of that. Worse, a failed one described it permanently: with
-// the correction gone, the only thing that ever asked for a new measurement —
-// a correction about to lapse — was gone with it.
-//
-// So a page that stays open watches: a reading we could not take is retried
-// on a backoff, straight away when the network comes back or the page is shown
-// again, and every reading, from anywhere, is handed to the page to display.
-
-/**
- * How long to wait before trying again after a reading we could not take:
- * a minute, then longer, never more than five — the life of a correction, so
- * a clock that needs one is never without it for longer than that once the
- * network is back.
- */
-const RETRY_DELAYS_MS = [60_000, 2 * 60_000, 4 * 60_000, 5 * 60_000];
-
-const watchers = new Set<(result: TimeSyncResult) => void>();
-let failedInARow = 0;
-let retryTimer: ReturnType<typeof setTimeout> | null = null;
-
-function cancelRetry(): void {
-  if (retryTimer) clearTimeout(retryTimer);
-  retryTimer = null;
-}
-
-function retryNow(): void {
-  cancelRetry();
-  remeasure().catch(() => {});
-}
-
-function afterMeasurement(result: TimeSyncResult): void {
-  for (const watcher of [...watchers]) {
-    try {
-      watcher(result);
-    } catch {
-      // one broken display must not stop the others, or the retries below
-    }
-  }
-
-  if (result.confident) {
-    failedInARow = 0;
-    cancelRetry();
-    return;
-  }
-  if (watchers.size === 0 || retryTimer) return;
-  const delay = RETRY_DELAYS_MS[Math.min(failedInARow, RETRY_DELAYS_MS.length - 1)];
-  failedInARow++;
-  retryTimer = setTimeout(retryNow, delay);
-}
-
-// The network is back: if the last reading failed, that is very likely why.
-function onOnline(): void {
-  if (failedInARow > 0) retryNow();
-}
-
-// Shown again — after a sleep, or from behind other windows. Reading the
-// correction runs the checks it carries: a wall clock stepped while the page
-// was hidden drops it here and measures again, before the first code is drawn.
-function onVisible(): void {
-  if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-  getTimeOffsetMs();
-  if (failedInARow > 0) retryNow();
-}
-
-/**
- * Keep the clock measured for as long as this page is open, and hear about
- * every reading — the first included, whoever asked for it.
- *
- * Returns the function that stops watching.
- */
-export function watchClock(onReading: (result: TimeSyncResult) => void): () => void {
-  watchers.add(onReading);
-  if (watchers.size === 1) {
-    globalThis.addEventListener?.('online', onOnline);
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible);
-  }
-  return () => {
-    watchers.delete(onReading);
-    if (watchers.size > 0) return;
-    cancelRetry();
-    failedInARow = 0;
-    globalThis.removeEventListener?.('online', onOnline);
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible);
-  };
 }

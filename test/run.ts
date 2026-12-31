@@ -10,6 +10,7 @@ import { failureCount, installMocks } from './harness';
 installMocks();
 
 const suites = [
+  ['local defaults and imports', () => import('./local.test')],
   ['totp and parsers', () => import('./totp.test')],
   ['vault', () => import('./vault.test')],
   ['data-loss', () => import('./dataloss.test')],
@@ -22,10 +23,6 @@ const suites = [
   ['groups', () => import('./groups.test')],
   ['recovery', () => import('./recovery.test')],
   ['restoring an automatic copy', () => import('./restore.test')],
-  ['cloud backup', () => import('./cloud-backup.test')],
-  ['cloud sync between devices', () => import('./cloud-sync.test')],
-  ['the free cloud backup trial', () => import('./backup-trial.test')],
-  ['review prompt', () => import('./review-prompt.test')],
   ['the dot on the toolbar icon', () => import('./update-badge.test')],
   ['backup reminder', () => import('./backup-reminder.test')],
   ['time sync', () => import('./time-sync.test')],
@@ -49,8 +46,6 @@ const suites = [
   ['language detection', () => import('./i18n.test')],
   ['what the popup puts on screen', () => import('./ui-state.test')],
   ['toasts, dialogs, Escape and the order of the list', () => import('./ui-feedback.test')],
-  ['the free limit, the license and what leaves the machine', () => import('./billing.test')],
-  ['the way to a first account', () => import('./onboarding.test')],
   ['why a camera is refused', () => import('./camera-denial.test')],
   ['what is wrong with a refused secret', () => import('./secret-problem.test')],
   ['the store listing against the manifest', () => import('./listing.test')],

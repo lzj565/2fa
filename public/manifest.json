@@ -24,9 +24,6 @@
     "scripting",
     "sidePanel"
   ],
-  "externally_connectable": {
-    "matches": ["https://www.authenticator.sh/*", "https://authenticator.sh/*"]
-  },
   "side_panel": {
     "default_path": "sidepanel.html"
   },
@@ -42,5 +39,6 @@
   "background": {
     "service_worker": "background/service-worker.js",
     "type": "module"
-  }
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3X7/aKIhDeeMlf//FEL8aP8bTxgpoqSlOxARDo+wGqcWX0TCRklk5qzOLz3UopknvSKeEwOWx2shOHVqpQbxvjBCdkEbkdCap9r7uM7oH+Z4d09eXo4IkH354zFO+zCeTzGK3bItvQzIzAxevxy/DboAHOyZmWuOVxAdOrIeNf31TQIGSJ+/wLTPmqxQ7VVBORrV2vFZKnA9auJhCjCvnCVmR8JUrU4proZmWrfCA/5slVxuUssUlP8wBjMsZg5qc/fIIsIwq6Yk27+MbXD9eQlpyaIporjOVIJxZ1GQTfYydYOEYfDR83HR1zLRGTDwMqxlhhj3/TUWdmrenlR4ywIDAQAB"
 }

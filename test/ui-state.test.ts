@@ -153,7 +153,7 @@ export async function run(): Promise<void> {
     check('popup size', local({ popupSize: 'large' }).popupSize === 'large');
     check('open mode', local({ openMode: 'sidepanel' }).openMode === 'sidepanel');
     check('sync off', local({ syncEnabled: false }).syncEnabled === false);
-    check('sync key removed means the default, on', local({ syncEnabled: undefined }).syncEnabled === true);
+    check('sync key removed means the default, off', local({ syncEnabled: undefined }).syncEnabled === false);
     check('sync overflow is followed', local({ syncOverflow: true }).syncOverflow === true);
     check('quick fill off', local({ quickFillEnabled: false }).quickFill === false);
     check('suggestions off', local({ suggestionsEnabled: false }).suggestions === false);

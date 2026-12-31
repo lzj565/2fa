@@ -4,7 +4,7 @@
 // behaviour that should have been there: the reproduction is what proved the
 // bug, so it is also the test that proves it gone.
 
-import { areas, check, flush, resetState, resetStateFreshProfile, scenario, syncAccountKeys, USER_ADD } from './harness';
+import { areas, check, flush, resetState, resetStateFreshProfile, scenario, syncAccountKeys } from './harness';
 
 const PASSWORD = 'correct horse battery staple';
 
@@ -156,8 +156,7 @@ export async function run(): Promise<void> {
   await resetStateFreshProfile();
   await storage.getAccounts();
   await storage.addAccount(
-    { id: 'b1', name: 'new', issuer: 'X', secret: 'NSY2V7QAAAAAAAAA', algorithm: 'SHA1', digits: 6, period: 30, createdAt: Date.now() } as any,
-    USER_ADD as any
+    { id: 'b1', name: 'new', issuer: 'X', secret: 'NSY2V7QAAAAAAAAA', algorithm: 'SHA1', digits: 6, period: 30, createdAt: Date.now() } as any
   );
   await flush();
   check('the new computer held its push (sync not downloaded yet)', areas.local.syncPushPending === true);
@@ -343,47 +342,6 @@ export async function run(): Promise<void> {
     await vault.setAutoLockMinutes(15);
   }
 
-  // --- "Remove Pro from this device" ----------------------------------------
-
-  // Another profile puts its key back into sync at every check-in, and this
-  // one activated it again the next day, taking back the seat just freed.
-  scenario('A key removed from this device is not taken back from sync');
-  await resetState();
-  {
-    const state = await import('@/billing/state');
-    const actions = await import('@/billing/actions');
-    const KEY = '2FA-ABCDE-FGHJK-MNPQR-STVWX';
-    const realFetch = globalThis.fetch;
-    const calls: string[] = [];
-    globalThis.fetch = (async (url: string) => {
-      calls.push(new URL(String(url)).pathname);
-      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
-    }) as typeof fetch;
-    try {
-      await state.ensureInstall({ reason: 'install' });
-      await state.writeSyncedLicenseKey(KEY);
-      await actions.deactivateLicense();
-      check('the seat was given back', calls.includes('/v1/license/deactivate'), calls.join());
-      check('the key left sync', !('billingLicenseKey' in areas.sync));
-      // The other profile's next check-in.
-      areas.sync.billingLicenseKey = KEY;
-      check('this device knows it removed that key, however it is spelled',
-        await state.wasRemovedHere(KEY.toLowerCase().replace(/-/g, ' ')));
-      check('another key is not affected', !(await state.wasRemovedHere('2FA-ZZZZZ-FGHJK-MNPQR-STVWX')));
-      await state.forgetRemovedKey();
-      check('typing it in here again clears the mark', !(await state.wasRemovedHere(KEY)));
-
-      // A second profile that got Pro through sync holds no key of its own,
-      // and the first removal already emptied sync.
-      await chrome.storage.local.remove(['billingKey', 'billingRemovedKey']);
-      delete areas.sync.billingLicenseKey;
-      await chrome.storage.local.set({ billingKeyFromSync: KEY });
-      await actions.deactivateLicense();
-      check('a profile that got Pro through sync remembers the key too', await state.wasRemovedHere(KEY));
-    } finally {
-      globalThis.fetch = realFetch;
-    }
-  }
 
   // --- snapshots after the clock goes back ------------------------------------
 

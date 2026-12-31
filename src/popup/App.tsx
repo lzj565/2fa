@@ -14,9 +14,6 @@ import { EditAccountModal } from '@/components/EditAccountModal';
 import { ShareModal } from '@/components/ShareModal';
 import { AccountQrModal } from '@/components/AccountQrModal';
 import { BackupReminder } from '@/components/BackupReminder';
-import { CodeRejectedTip, useCodeTip } from '@/components/CodeRejectedTip';
-import { UpdateModal } from '@/components/UpdateModal';
-import { ReviewPrompt } from '@/components/ReviewPrompt';
 import { Logo } from '@/components/Logo';
 import { SettingToggle } from '@/components/SettingToggle';
 import { SettingRow, SettingsSection, settingsButton, SettingSelect } from '@/components/SettingsSection';
@@ -28,21 +25,14 @@ import { VaultSetupModal } from '@/components/VaultSetupModal';
 import { EmptyStateGuide, keepGuidePath, keptGuidePath, type GuidePath } from '@/components/EmptyStateGuide';
 import { AccountsUnavailable } from '@/components/AccountsUnavailable';
 import { RestoreBackups, RestoreOffer } from '@/components/RestoreBackups';
-import { CloudBackupSettings } from '@/components/CloudBackupSettings';
-import { CloudSyncIndicator } from '@/components/CloudSyncIndicator';
-import { ServerBanner, useServerBannersReady } from '@/components/ServerBanner';
 import { TransferModal } from '@/components/TransferModal';
-import { NotificationBell } from '@/components/NotificationBell';
 import { GroupFilter } from '@/components/GroupFilter';
 import { SupportFooter } from '@/components/SupportFooter';
 import {
-  getTimeSyncNotice,
-  dismissTimeNotice,
-  checkTimeSync,
-  clockStatusOf,
   noticeFor,
-  recheckClock,
-  watchClock,
+  clockStatusOf,
+  dismissTimeNotice,
+  remeasure,
   type ClockStatus,
 } from '@/utils/time-sync';
 import { applyDocumentLanguage, createT, languages, loadLanguage, resolveLanguage, type Language } from '@/utils/i18n';
@@ -66,42 +56,25 @@ import { shouldShowBackupReminder, markBackupDone } from '@/utils/backup-reminde
 import { shouldShowVaultPrompt, markVaultPromptShown } from '@/utils/vault-prompt';
 import { useHostSetupRequests, useHostVault } from '@/utils/host-vault';
 import { provideAccountActions, useHostAddMenu } from '@/utils/host-touch';
-import { describeImport, importErrorKind, importErrorMessage } from '@/utils/import-message';
+import { describeImport, importErrorMessage } from '@/utils/import-message';
 import { confirmDialog, dismissToast, promptDialog, subscribe as subscribeFeedback, toast } from '@/utils/ui-feedback';
 import { useStableCallback } from '@/hooks/useStableCallback';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { StylePicker } from '@/components/StylePicker';
 import { FeedbackHost } from '@/components/FeedbackHost';
-import { PaywallHost } from '@/components/PaywallHost';
-import { BackupOfferHost } from '@/components/BackupOfferHost';
-import { LapsedLine, TrialEndingLine, useTrialLines } from '@/components/BackupTrialBits';
-import { afterAccountsAdded, onOpenAfterTrial } from '@/billing/backup-trial';
-import { closeBackupOffer, subscribeBackupOffer } from '@/billing/bridge';
-import { ProSettings } from '@/components/ProSettings';
-import { addWithLimit } from '@/billing/add';
-import { subscribePaywall } from '@/billing/bridge';
-import { dismissHeldAdd, finishHeldAdd, heldAddToMention } from '@/billing/held-add';
-import { BILLING_KEYS, recentlySawPaywall } from '@/billing/state';
-import { countOpen } from '@/billing/opens';
-import { reasonOfKey, reportAddCancel, reportAddFail, reportAddStep, reportFirstOpen, reportOnboardView, watchOnboardScreen } from '@/billing/onboarding';
-import { openedBySite } from '@/utils/site-opened';
-import { hasPendingCheckout, syncBilling } from '@/billing/sync';
-import { recordOpen, shouldShowReviewPrompt, snoozeReviewPrompt } from '@/utils/review-prompt';
-import { clearUpdateBadge } from '@/utils/update-badge';
 import { readActiveGroup, rememberActiveGroup, forgetActiveGroup } from '@/utils/active-group';
 import { helpUrl } from '@/utils/links';
-import { parseQRCode, generateRandomColor, qrFailureKey, qrFailureKind, qrFailureMessage } from '@/utils/qr-parser';
+import { parseQRCode, generateRandomColor, qrFailureKey, qrFailureMessage } from '@/utils/qr-parser';
 import { saveErrorMessage } from '@/utils/save-error';
 import { decodeQrFromImage } from '@/utils/qr-decode';
-import { cleanSecret, isSteamAccount, loadTimeOffset, tryGenerateTOTP } from '@/utils/totp';
+import { cleanSecret, isSteamAccount, loadTimeOffset, getTimeOffsetMs, subscribeTimeOffset, tryGenerateTOTP } from '@/utils/totp';
 import { useEscapeLayer } from '@/hooks/useLayer';
 import { isOwnPublicSite, isOwnSite, pageWorthScanning } from '@/utils/screen-capture';
-import { checkSite, countCodeUse, isSiteWarnEnabled, reportSiteWarn, reportSiteWarnAnswer, setSiteWarnEnabled, trustSite } from '@/utils/site-check';
+import { checkSite, isSiteWarnEnabled, setSiteWarnEnabled, trustSite } from '@/utils/site-check';
 import { getSiteSuggestions, getBaseDomain, areSuggestionsEnabled, setSuggestionsEnabled } from '@/utils/suggestions';
 import { hasExactSite, normalizeSite, pageHost, toggleSite } from '@/utils/account-sites';
 import { isQuickFillEnabled, readFillRequest, setQuickFillEnabled } from '@/utils/quick-fill';
 import { isSyncEnabled, setSyncEnabled, hasSyncOverflowed } from '@/utils/storage';
-import { WHATS_NEW } from '@/utils/update-notes';
 import {
   cachedPopupSize,
   readPopupSize,
@@ -120,9 +93,6 @@ import {
 import { claimPopoutWindow, isPopoutSiteMessage, openPopoutWindow, siteOfUrl } from '@/utils/popout';
 import type { Account } from '@/types';
 
-// Straight to the Web Store review form: authenticator.sh/rate is a landing
-// page, and every extra hop between the prompt and the review box costs
-// reviews.
 /**
  * At most this long after the accounts load, the list stops waiting for the
  * backup reminder and the password offer to be decided (see noticesDecided).
@@ -130,7 +100,6 @@ import type { Account } from '@/types';
  */
 const NOTICE_WAIT_MS = 400;
 
-const REVIEW_URL = 'https://chromewebstore.google.com/detail/2fa/ebhcbenbgjmaebpgbldimndmfomjmphd/reviews';
 
 /**
  * The version, for the line at the foot of Settings.
@@ -154,8 +123,6 @@ const APP_VERSION = (() => {
  * served under three names — so it is read once here rather than held in state.
  */
 const HOST = detectHost();
-/** localStorage: whether the header's cloud was drawn the last time (headerCloudShown). */
-const HEADER_CLOUD_KEY = 'headerCloudShown';
 
 /**
  * The site the floating window was opened for, from its URL.
@@ -202,9 +169,6 @@ function App() {
     // to start loading in parallel with the vault check and could win the race,
     // painting live codes over a locked vault.
     useAccounts(vault.enabled === null || (vault.enabled && vault.locked));
-  // The cloud backup trial's lines over the list, decided before the list is
-  // drawn (noticesSettled) and before the password offer is (vaultPromptVisible).
-  const trialLines = useTrialLines(accounts);
   const [searchQuery, setSearchQuery] = useState('');
   // null — every account; '' — the ungrouped chip; otherwise a group name.
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
@@ -214,7 +178,6 @@ function App() {
   /** The add dialog opens by scanning the page behind it (the first-run guide's own scan). */
   const [addScan, setAddScan] = useState(false);
   /** Opened by the welcome page, not by a click on the icon: no activeTab, so no capture of the tab. */
-  const [openedBySiteState, setOpenedBySiteState] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   // Which of Settings' tabs is up. Kept while the popup is open, so a look at
   // the list and back returns to the tab you were on; a way in that is about
@@ -237,27 +200,6 @@ function App() {
   // Seeded from the synchronous mirror, like the size below, so the first
   // paint is already in the chosen style and theme.
   const [darkMode, setDarkMode] = useState(() => cachedAppearance().dark);
-  /**
-   * The header's cloud is drawn (CloudSyncIndicator): the theme button gives it
-   * the room. Seeded from the last open, like the appearance above, so the
-   * first frame already has the right buttons — no theme button flashing
-   * before the cloud takes its place.
-   */
-  const [headerCloudShown, setHeaderCloudShownState] = useState(() => {
-    try {
-      return localStorage.getItem(HEADER_CLOUD_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const setHeaderCloudShown = useCallback((shown: boolean) => {
-    setHeaderCloudShownState(shown);
-    try {
-      localStorage.setItem(HEADER_CLOUD_KEY, shown ? '1' : '0');
-    } catch {
-      // A page without localStorage: the first frame may show the theme button.
-    }
-  }, []);
   const [uiStyle, setUiStyle] = useState<UiStyle>(() => cachedAppearance().style);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
   const [sharingAccount, setSharingAccount] = useState<Account | null>(null);
@@ -273,12 +215,11 @@ function App() {
   const [vaultPromptDecidedFor, setVaultPromptDecidedFor] = useState<number | null>(null);
   const [noticesSettled, setNoticesSettled] = useState(false);
   const [showVaultSetup, setShowVaultSetup] = useState(false);
-  /** Move to phone, opened by the server's iPhone banner (Settings opens its own, from Backup). */
   const [showTransfer, setShowTransfer] = useState(false);
   const [suggestionsOn, setSuggestionsOn] = useState(true);
   const [siteWarnOn, setSiteWarnOn] = useState(true);
   const [quickFillOn, setQuickFillOn] = useState(true);
-  const [syncOn, setSyncOn] = useState(true);
+  const [syncOn, setSyncOn] = useState(false);
   const [syncOverflow, setSyncOverflow] = useState(false);
   // The automatic snapshots, described without their records. Read once here
   // rather than in each place that offers a restore, so the offer on the empty
@@ -294,7 +235,6 @@ function App() {
   const [sortOrder, setSortOrder] = useState<SortOrder>('manual');
   /** A confirmation or prompt is up — the page under it goes inert like under any overlay. */
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [paywallOpen, setPaywallOpen] = useState(false);
   // Seeded from the synchronous mirror so the window opens at the chosen size
   // instead of resizing once chrome.storage answers.
   const [popupSize, setPopupSize] = useState<PopupSize>(cachedPopupSize);
@@ -312,14 +252,10 @@ function App() {
   const canScanPage =
     HOST === 'popup' && pageScan !== 'self'
       ? pageScan === 'yes'
-      : !openedBySiteState && !(currentDomain && isOwnSite(currentDomain));
+      : !(currentDomain && isOwnSite(currentDomain));
   // Best first. Several only when the user tied several accounts to this site
   // themselves (`explicit`); a guess is always one.
   const [siteSuggestion, setSiteSuggestion] = useState<{ ids: string[]; explicit: boolean }>({ ids: [], explicit: false });
-  const [whatsNewVersion, setWhatsNewVersion] = useState<string | null>(null);
-  const [reviewDismissed, setReviewDismissed] = useState(false);
-  const [openCount, setOpenCount] = useState<number | null>(null);
-  const [showReviewPrompt, setShowReviewPrompt] = useState(false);
   const draggedIdRef = useRef<string | null>(null);
   /** A row is being dragged — the group chips then take it as a drop. */
   const [draggingAccount, setDraggingAccount] = useState(false);
@@ -349,26 +285,6 @@ function App() {
   const headerBackRef = useRef<HTMLButtonElement>(null);
   /** The "Deleted · Undo" toast on screen, if any — it holds a whole account, secret included. */
   const undoToastRef = useRef<number | null>(null);
-  /** The last single add the free limit stopped — still on the add screen when the page outlived Checkout. */
-  const blockedAddIdRef = useRef<string | null>(null);
-  /** The first billing check-in of this page has had its answer: what is still waiting can be said. */
-  const firstBillingSyncDone = useRef(false);
-  // The free cloud backup trial's moments (billing/backup-trial.ts): accounts
-  // were added and the ask waits for the screens over the list to close.
-  const [backupOfferOpen, setBackupOfferOpen] = useState(false);
-  const trialAskPending = useRef(false);
-  const overlayOpenRef = useRef(false);
-  const [addedTick, setAddedTick] = useState(0);
-  // The trial's last-days line over the list: one ask at a time there.
-  const vaultLockedRef = useRef(false);
-  /** When the trial's open-time check last ran (onOpenAfterTrial). */
-  const trialCheckedAt = useRef(0);
-  /** Something over the list, or the vault locked: no trial screen now. */
-  const trialBusy = () => overlayOpenRef.current || vaultLockedRef.current;
-  const noteAdded = () => {
-    trialAskPending.current = true;
-    setAddedTick(n => n + 1);
-  };
 
   // Load saved preferences
   useEffect(() => {
@@ -418,28 +334,6 @@ function App() {
     if (HOST === 'window') void claimPopoutWindow();
   }, []);
 
-  // Counted for the admin's "opened the extension" (billing/opens.ts): every
-  // open of the popup, and a side panel or window coming back into view after
-  // half an hour away — those stay open for days, and coming back is a use.
-  useEffect(() => {
-    void countOpen();
-    void openedBySite().then(site => {
-      setOpenedBySiteState(site);
-      void reportFirstOpen(site);
-    });
-    if (HOST === 'popup') return;
-    let hiddenAt: number | null = null;
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        hiddenAt = Date.now();
-        return;
-      }
-      if (hiddenAt !== null && Date.now() - hiddenAt >= 30 * 60_000) void countOpen();
-      hiddenAt = null;
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, []);
 
   // Separate from the preferences read above: where this one lives depends on
   // whether a vault is configured, so it goes through its own module.
@@ -635,25 +529,6 @@ function App() {
   );
 
   // Show the "What's New" modal once after an update, if we have copy for it
-  useEffect(() => {
-    // The dot on the toolbar icon only asked for this open. The modal stays
-    // armed until it is closed; the dot does not need to.
-    clearUpdateBadge().catch(() => {});
-    chrome.storage.local.get('pendingWhatsNew', (result) => {
-      const version = result.pendingWhatsNew;
-      if (version && WHATS_NEW[version]) {
-        setWhatsNewVersion(version);
-      }
-    });
-  }, []);
-
-  const handleCloseWhatsNew = () => {
-    if (whatsNewVersion) {
-      chrome.storage.local.set({ lastSeenWhatsNewVersion: whatsNewVersion });
-    }
-    chrome.storage.local.remove('pendingWhatsNew');
-    setWhatsNewVersion(null);
-  };
 
   const handleLanguageChange = async (lang: Language) => {
     await loadLanguage(lang);
@@ -769,17 +644,11 @@ function App() {
   // is the one on screen. See handleDrop for why it is also off while filtered.
   const canReorder = !isFiltered && sortOrder === 'manual';
 
-  // The list goes up with the banner over it, not a moment before it: a banner
-  // that came in afterwards pushed the codes down under a reaching cursor
-  // (ServerBanner). The wait is milliseconds, and capped.
-  const bannersReady = useServerBannersReady();
-  // And with the tip over a new install's list decided, for the same reason (CodeRejectedTip).
-  const [codeTipReady, codeTipEligible, dismissCodeTip] = useCodeTip();
   /** The accounts are read and on hand: not before the vault state is known, nor behind the lock screen. */
   const accountsReadable = accountsLoaded && !loading;
   // And with the backup reminder and the password offer decided (noticesSettled).
   const listView = chooseListView({
-    loading: loading || !bannersReady || !codeTipReady || (accountsReadable && !noticesSettled),
+    loading: loading || (accountsReadable && !noticesSettled),
     total: accounts.length,
     shown: filteredAccounts.length,
     failed: Boolean(error),
@@ -790,42 +659,9 @@ function App() {
   // to itself, and the branch stays open underneath for the way back.
   const guidePath = !showSettings && listView === 'empty' ? openGuidePath : null;
 
-  // "Add your first account" on screen: reported once per open (billing/onboarding.ts).
-  const onboardSeen = useRef(false);
-  useEffect(() => {
-    if (listView !== 'empty' || showSettings || onboardSeen.current) return;
-    onboardSeen.current = true;
-    void openedBySite().then(site => reportOnboardView(site));
-  }, [listView, showSettings]);
-
-  // The question itself on screen — not a branch of it, Settings or the add
-  // dialog over it — watched for how long, and how it ends (billing/onboarding.ts).
-  // A reload of the list is not leaving it: the popup reloads once as it opens,
-  // a few dozen milliseconds in, and every first look ended there as "away".
-  const chooserWasOnScreen = useRef(false);
-  const chooserOnScreen =
-    listView === 'loading'
-      ? chooserWasOnScreen.current
-      : listView === 'empty' && !showSettings && !openGuidePath && !showAddModal;
-  chooserWasOnScreen.current = chooserOnScreen;
-  const chooserLeftFor = useRef<'settings' | 'add' | 'away'>('away');
-  chooserLeftFor.current = showSettings ? 'settings' : showAddModal ? 'add' : 'away';
-  useEffect(() => {
-    if (!chooserOnScreen) return;
-    let stop: ReturnType<typeof watchOnboardScreen> | null = null;
-    let gone = false;
-    void openedBySite().then(site => {
-      if (!gone) stop = watchOnboardScreen(site);
-    });
-    return () => {
-      gone = true;
-      stop?.(chooserLeftFor.current);
-    };
-  }, [chooserOnScreen]);
 
   /** Back out of a branch of the guide, from its own button or the header's arrow. */
   const leaveGuidePath = () => {
-    if (openGuidePath) void reportAddCancel('guide', openGuidePath.id);
     setOpenGuidePath(null);
   };
 
@@ -854,7 +690,6 @@ function App() {
   useEffect(() => {
     if (!guidePath || guidePath.id !== restoredGuidePath.current) return;
     restoredGuidePath.current = null;
-    void reportAddStep('guide', `${guidePath.id}_back`);
   }, [guidePath]);
 
   // Pinning a duplicate on top only pays off when the list is long enough to
@@ -922,24 +757,13 @@ function App() {
     }
   }, [loading, activeGroup, groups, ungroupedCount, vaultHidingAccounts]);
 
-  /**
-   * False when the free limit stopped the add and the person left the
-   * paywall without Pro: the add screen stays open with what they typed.
-   */
   const handleAddAccount = async (
     account: Account | Account[],
     batch?: { index: number; total: number },
     unsupported = 0,
-    via: 'form' | 'qr' = 'form'
   ): Promise<boolean> => {
     if (Array.isArray(account)) {
-      const added = await addWithLimit('migration', origin => addMultipleAccounts(account, origin, { continuesBatch: (batch?.index ?? 1) > 1 }));
-      if (!added) {
-        void reportAddFail('qr', 'limit');
-        return false;
-      }
-      if (added.added === 0 && !added.updated) void reportAddFail('qr', 'all_already_here');
-      if (added.added > 0) noteAdded();
+      const added = await addMultipleAccounts(account, { continuesBatch: (batch?.index ?? 1) > 1 });
       const result = { ...added, unsupported };
       reload();
       revealAccount(account[0]);
@@ -956,26 +780,16 @@ function App() {
       );
       return true;
     }
-    // Kept if the person goes on to Checkout, and added once Pro is on: in the
-    // popup this page is gone by then, and with it what was typed or scanned.
-    const added = await addWithLimit(via, origin => addAccount(account, origin), { hold: [account] });
-    const flow = via === 'qr' ? 'qr' : 'manual';
-    if (added === null) {
-      blockedAddIdRef.current = account.id;
-      void reportAddFail(flow, 'limit');
-      return false;
-    }
+    const added = await addAccount(account);
     // A seed already in the list is skipped, and saying "Account added" over
     // a list that did not change sends the user looking for a row that is
     // not there.
     if (!added) {
-      void reportAddFail(flow, 'duplicate');
       toast('info', t('accounts.alreadyExists'));
       return true;
     }
     revealAccount(account);
     toast('success', account.group ? t('accounts.addedToGroup', account.group) : t('accounts.added'));
-    noteAdded();
     return true;
   };
 
@@ -1008,7 +822,7 @@ function App() {
   const undoDelete = async (account: Account, previousIds: string[]) => {
     try {
       // Never counted against the limit: putting back what was just deleted.
-      const added = await addAccount(account, { kind: 'undo' });
+      const added = await addAccount(account);
       if (added) {
         const order = restoredOrder((await getAccounts()).map(a => a.id), account.id, previousIds);
         // Best-effort: the account is back either way, and at the top of the
@@ -1229,7 +1043,7 @@ function App() {
    */
   const undoDeleteMany = async (restored: Account[], previousIds: string[]) => {
     try {
-      await addMultipleAccounts(restored, { kind: 'undo' });
+      await addMultipleAccounts(restored);
       const order = orderAfterUndo((await getAccounts()).map(a => a.id), previousIds);
       if (order) await reorderAccounts(order).catch(error => console.warn('Could not restore the order:', error));
       toast('success', t('accounts.restored'));
@@ -1306,7 +1120,6 @@ function App() {
       }
     }
     if (warning && host) {
-      reportSiteWarn('copy', warning);
       const page = pageHost(host);
       const proceed = await confirmDialog({
         title: t('siteWarn.title'),
@@ -1318,11 +1131,9 @@ function App() {
         cancelLabel: t('siteWarn.cancel'),
         danger: true,
       });
-      reportSiteWarnAnswer('copy', warning, proceed);
       if (!proceed) return false;
       await trustSite(host, account.id).catch(() => {});
     }
-    void countCodeUse('copy', host, account, !!warning);
     return true;
   });
 
@@ -1504,15 +1315,12 @@ function App() {
   });
 
   const handleImportClick = () => {
-    void reportAddStep('import', 'picker');
     importInputRef.current?.click();
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    // Cleared on every way out, so the same file can be picked again — after
-    // turning on Pro in the paywall it stopped, the likeliest next step.
     const input = e.target;
     try {
       await importFile(file);
@@ -1521,19 +1329,12 @@ function App() {
     }
   };
 
-  const importLinks = async (text: string, flow: 'import' | 'paste') => {
-    const outcome = await addWithLimit('uri', origin => importURIList(text, language, origin));
-    if (!outcome) {
-      void reportAddFail(flow, 'limit');
-      return;
-    }
-    if (outcome.kind === 'error') void reportAddFail(flow, 'links_error', outcome.failKind);
-    else if (!outcome.added) void reportAddFail(flow, 'links_nothing_added');
+  const importLinks = async (text: string) => {
+    const outcome = await importURIList(text, language);
     if (outcome.added !== undefined) {
       await markBackupDone((await getAccounts()).length);
       setShowBackupReminder(false);
       reload();
-      if (outcome.added > 0) noteAdded();
     }
     toast(outcome.kind, outcome.message);
   };
@@ -1550,15 +1351,12 @@ function App() {
       cancelLabel: t('common.cancel'),
     });
     if (!text || !text.trim()) {
-      void reportAddCancel('paste', 'dialog');
       return;
     }
-    void reportAddStep('paste', 'submitted');
     try {
-      await importLinks(text, 'paste');
+      await importLinks(text);
     } catch (error) {
       console.error('Import failed:', error);
-      void reportAddFail('paste', importErrorKind(error));
       toast('error', importErrorMessage(error, language));
     }
   };
@@ -1568,15 +1366,12 @@ function App() {
 
     try {
       if (file.type.startsWith('image/')) {
-        void reportAddStep('import', 'image');
         await handleQRImport(file);
       } else if (((text = await file.text()), looksLikeURIList(text))) {
         // The .txt this extension writes has to come back in through the input
         // the onboarding points at, not only through the one in Settings.
-        void reportAddStep('import', 'links');
-        await importLinks(text, 'import');
+        await importLinks(text);
       } else {
-        void reportAddStep('import', 'backup');
         const imported = await importBackupText(text, app =>
           promptDialog({
             title: t('import.passwordTitle'),
@@ -1588,9 +1383,6 @@ function App() {
           file.name,
           file
         );
-        // Null: the password prompt cancelled, or the paywall closed — the two are not told apart here.
-        if (!imported) void reportAddCancel('import', 'backup_stopped');
-        else if (!imported.added && !(imported as { updated?: number }).updated) void reportAddFail('import', 'backup_nothing_added');
         if (imported) {
           const currentAccounts = await getAccounts();
           await markBackupDone(currentAccounts.length);
@@ -1604,7 +1396,6 @@ function App() {
       }
     } catch (error) {
       console.error('Import failed:', error);
-      void reportAddFail('import', importErrorKind(error));
       // The same wording as Settings → Import: an encrypted Aegis or 2FAS
       // export, or an Alibaba Cloud backup, each needs its own next step.
       toast('error', importErrorMessage(error, language));
@@ -1621,12 +1412,10 @@ function App() {
       // that sentence used to be the toast: "The source image could not be
       // decoded.", in English, whatever language the popup was in.
       console.error('Could not open the image:', error);
-      void reportAddFail('import', 'image_unreadable');
       toast('error', t('import.imageUnreadable'));
       return;
     }
     if (!text) {
-      void reportAddFail('import', 'no_qr');
       toast('error', t('addAccount.errorNoQr'));
       return;
     }
@@ -1636,14 +1425,12 @@ function App() {
       parsed = parseQRCode(text);
     } catch (error) {
       console.error('QR import failed:', error);
-      void reportAddFail('import', reasonOfKey(qrFailureKey(text, error)));
       // Understood, and refused on purpose — saying "invalid QR" here would
       // send the user off to re-export a code that can never work.
       toast('error', t(qrFailureKey(text, error)));
       return;
     }
     if (!parsed) {
-      void reportAddFail('import', reasonOfKey(qrFailureKey(text)), qrFailureKind(text));
       toast('error', qrFailureMessage(t, text, qrFailureKey(text)));
       return;
     }
@@ -1665,20 +1452,10 @@ function App() {
     try {
       const migration = parsed.type === 'migration';
       const continuesBatch = migration && (parsed.batch?.index ?? 1) > 1;
-      const added = await addWithLimit(migration ? 'migration' : 'qr', origin => addMultipleAccounts(accountsToAdd, origin, { continuesBatch }), {
-        hold: migration ? undefined : accountsToAdd,
-      });
-      if (!added) {
-        void reportAddFail('import', 'limit');
-        return;
-      }
-      if (added.added === 0 && !added.updated) void reportAddFail('import', 'all_already_here');
-      // Not between the codes of a Google Authenticator export: after its last.
-      if (added.added > 0 && !(parsed.batch && parsed.batch.index < parsed.batch.total)) noteAdded();
+      const added = await addMultipleAccounts(accountsToAdd, { continuesBatch });
       result = { ...added, unsupported: parsed.skipped ?? 0 };
     } catch (error) {
       console.error('Could not save the scanned accounts:', error);
-      void reportAddFail('import', 'save_failed');
       toast('error', saveErrorMessage(error, t));
       return;
     }
@@ -1701,56 +1478,19 @@ function App() {
   // A confirmation counts too. It is drawn over everything, but the page under
   // it stayed live: Tab walked out of "Delete account?" into the list behind
   // it, and a screen reader could read and press the rows it was covering.
-  // "Add to phone" from a banner too (1.16.4): left out, keys typed in it went
-  // to the hidden search box behind, and the list stayed reachable by Tab.
   const overlayOpen = Boolean(
     showAddModal ||
       editingAccount ||
       sharingAccount ||
       qrAccount ||
       showVaultSetup ||
-      whatsNewVersion ||
       dialogOpen ||
-      paywallOpen ||
-      backupOfferOpen ||
       showTransfer
   );
-  overlayOpenRef.current = overlayOpen;
-
-  // An add makes the free cloud backup trial due (billing/backup-trial.ts): its
-  // screen comes on the first open an hour on, not over the code just added.
-  // Once whatever screen added it has closed: a Google Authenticator export
-  // scanned code by code keeps the add screen open, and the last code counts.
-  useEffect(() => {
-    if (overlayOpen || !trialAskPending.current) return;
-    trialAskPending.current = false;
-    void afterAccountsAdded();
-  }, [overlayOpen, addedTick]);
   /** A right-click menu or the selection bar's list is open — it has the keys. */
   const menuOpen = cardMenu !== null || selectionMenu !== null;
 
   useEffect(() => subscribeFeedback(state => setDialogOpen(state.dialog !== null)), []);
-  useEffect(
-    () =>
-      subscribeBackupOffer(request => {
-        setBackupOfferOpen(request !== null);
-        // An ask of its own: no rating prompt after it.
-        if (request) setShowReviewPrompt(false);
-      }),
-    []
-  );
-  useEffect(
-    () =>
-      subscribePaywall(request => {
-        setPaywallOpen(request !== null);
-        // No rating ask right after the money ask — also when one was already
-        // on screen before the paywall opened.
-        if (request) {
-          setShowReviewPrompt(false);
-        }
-      }),
-    []
-  );
 
   // Edit and Share each hold a whole decrypted account for as long as they are
   // open — secret included — and an idle lock in a window or side panel
@@ -1759,17 +1499,7 @@ function App() {
   //
   // The Undo toast is a third: it holds the account it would put back.
   useEffect(() => {
-    const wasLocked = vaultLockedRef.current;
-    vaultLockedRef.current = vault.enabled === null || (vault.enabled === true && vault.locked);
-    // Unlocked: the open's trial check found the vault locked (auto-lock is 15
-    // minutes, the ask waits an hour), so it runs now.
-    if (wasLocked && !vaultLockedRef.current && firstBillingSyncDone.current) {
-      trialCheckedAt.current = Date.now();
-      void onOpenAfterTrial(trialBusy);
-    }
     if (vault.enabled === true && vault.locked) {
-      // It names the accounts; nothing of them stays over the lock screen.
-      closeBackupOffer();
       setEditingAccount(null);
       setSharingAccount(null);
       // Add to phone shows every secret as QR codes: it goes with the lock too.
@@ -1858,47 +1588,6 @@ function App() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [overlayOpen, showSettings, menuOpen]);
 
-  useEffect(() => {
-    chrome.storage.local.get('reviewDismissed', (result) => setReviewDismissed(!!result.reviewDismissed));
-    recordOpen().then(setOpenCount);
-  }, []);
-
-  // Held back until the accounts have loaded: an empty list during loading looks
-  // exactly like "never finished setup", which is who the prompt must skip.
-  useEffect(() => {
-    if (loading || openCount === null) return;
-    // Not in the week after a paywall: asking for a rating straight after
-    // asking for money reads as the same request twice.
-    Promise.all([shouldShowReviewPrompt(openCount, accounts.length), recentlySawPaywall()]).then(([due, paywalled]) =>
-      setShowReviewPrompt(due && !paywalled)
-    );
-  }, [loading, openCount, accounts.length]);
-
-  const handleSnoozeReview = async () => {
-    setShowReviewPrompt(false);
-    if (openCount !== null) await snoozeReviewPrompt(openCount);
-  };
-
-  // Everyone who takes the prompt lands in the same place: the Web Store review
-  // box. Asking for a rating inside the popup and then routing only the happy
-  // answers to the store is review gating — the kind of thing an extension
-  // holding people's 2FA secrets cannot afford to be delisted over. Whoever
-  // wants to complain still has "Help & support" in the footer, and "Request a
-  // feature" at the end of Settings.
-  const handleRate = async () => {
-    setReviewDismissed(true);
-    setShowReviewPrompt(false);
-    // Awaited before the tab is opened: creating a tab tears this page down, and
-    // a dismissal that never reached disk means asking again someone who has
-    // already left a review.
-    await chrome.storage.local.set({ reviewDismissed: true }).catch(() => {});
-    // The rating block lives inside the "What's New" modal too, and that modal
-    // is re-armed from storage until it is explicitly closed — a rating is one
-    // of the two things that count as closing it, the other being "Got it".
-    // Following a link out of the modal is not one of them.
-    handleCloseWhatsNew();
-    chrome.tabs.create({ url: REVIEW_URL });
-  };
 
   // Check if backup reminder should be shown
   useEffect(() => {
@@ -1952,44 +1641,25 @@ function App() {
     );
   }, [loading, accounts.length, vault.enabled, offersVault, hostVault?.minAccounts]);
 
-  // The first time this page shows the accounts, it does so with the backup
-  // reminder and the password offer already decided. Until 1.16.4 the banner
-  // over the list stood on the list's first frame — counted as a view — and
-  // was taken down a few milliseconds later when either turned out to be due,
-  // the codes jumping twice (audit 2026-11-25: 8 openings in 8). Latched: once
-  // the list is up, a change in the count (an account added) must not put a
-  // spinner in its place. Capped like the banners' own wait, so a storage read
-  // that hangs costs the flash, never the list.
   useEffect(() => {
     if (noticesSettled || !accountsReadable) return;
     const count = accounts.length;
     // Nothing for a banner to stand over; the first account added later must
     // not bring a spinner either.
-    if (count === 0 || (backupReminderDecidedFor === count && vaultPromptDecidedFor === count && trialLines.decided)) {
+    if (count === 0 || (backupReminderDecidedFor === count && vaultPromptDecidedFor === count)) {
       setNoticesSettled(true);
       return;
     }
     const timer = setTimeout(() => setNoticesSettled(true), NOTICE_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [noticesSettled, accountsReadable, accounts.length, backupReminderDecidedFor, vaultPromptDecidedFor, trialLines.decided]);
+  }, [noticesSettled, accountsReadable, accounts.length, backupReminderDecidedFor, vaultPromptDecidedFor]);
 
   // The vault offer is the notice up top that gives way to all the others — an
   // error, the clock warning, the backup reminder — so
   // its three showings are counted when it is on screen, not when it is due.
   // Counted when due, someone with a backup reminder up on every open spent all
   // three without once seeing the offer.
-  // Not next to the cloud backup trial's line over the list (its last days, or
-  // accounts outside the frozen copy): one ask at a time, the line first
-  // (owner 2026-12-08). It comes back once the line is closed or gone.
-  const trialLineDue = !trialLines.decided || trialLines.ending !== null || trialLines.lapsed !== null;
-  const vaultPromptVisible = showVaultPrompt && !showBackupReminder && !error && timeOffsetSec === null && !showSettings && !trialLineDue;
-  // "The site says the code is wrong?" (CodeRejectedTip): a new install's first
-  // two days, one to three accounts. Over the list, as one more ask of the
-  // same kind, so not next to the others; the server's banner waits for it.
-  const codeTipVisible =
-    codeTipEligible && accounts.length >= 1 && accounts.length <= 3 && !vaultPromptVisible && !showBackupReminder && !trialLineDue;
-  // The server's vault banner asks what VaultPrompt asks, so never both at once.
-  const offersVaultBanner = offersVault && accounts.length > 0 && !vaultPromptVisible;
+  const vaultPromptVisible = showVaultPrompt && !showBackupReminder && !error && timeOffsetSec === null && !showSettings;
   const vaultPromptCounted = useRef(false);
   useEffect(() => {
     if (!vaultPromptVisible || vaultPromptCounted.current) return;
@@ -1997,106 +1667,10 @@ function App() {
     markVaultPromptShown();
   }, [vaultPromptVisible]);
 
-  /**
-   * The account a blocked add was adding when the person went to Checkout
-   * (billing/held-add.ts): added once Pro is on, and said so. Until then,
-   * after this page's first check-in, the person is told once that it is
-   * waiting, with the way to let it go. Nothing while the vault is locked —
-   * the add waits for the unlock.
-   */
-  const settleHeldAdd = useStableCallback(async () => {
-    if (vault.enabled === null || (vault.enabled && vault.locked)) return;
-    const done = await finishHeldAdd();
-    if (done) {
-      if (done.added + done.updated === 0) return;
-      reload();
-      revealAccount(done.accounts[0]);
-      // Still on the add screen with that same account (side panel, floating
-      // window): it is in the list now, so the screen has done its job.
-      if (showAddModal && done.accounts.some(a => a.id === blockedAddIdRef.current)) setShowAddModal(false);
-      toast('success', t('billing.heldAdded', accountLabel(done.accounts[0]!)));
-      return;
-    }
-    if (!firstBillingSyncDone.current) return;
-    const waiting = await heldAddToMention();
-    if (!waiting) return;
-    toast('info', t('billing.heldWaiting', accountLabel(waiting[0]!)), {
-      action: { label: t('billing.heldDiscard'), run: () => void dismissHeldAdd() },
-    });
-  });
-
-  // Pro arriving — from this page's check-in, a key typed in another window,
-  // the service worker — is what finishes it.
-  useEffect(() => {
-    if (!chrome.storage?.onChanged?.addListener) return;
-    const onChanged = (changes: Record<string, { newValue?: unknown }>, areaName: string) => {
-      if (areaName === 'local' && changes[BILLING_KEYS.entitlement]?.newValue) void settleHeldAdd();
-    };
-    chrome.storage.onChanged.addListener(onChanged);
-    return () => chrome.storage.onChanged.removeListener(onChanged);
-  }, [settleHeldAdd]);
-
-  // And so is an unlock, if Pro came while the vault was locked.
-  useEffect(() => {
-    if (vault.enabled === false || (vault.enabled === true && !vault.locked)) void settleHeldAdd();
-  }, [vault.enabled, vault.locked, settleHeldAdd]);
-
-  // An unlock after a check-in that went out locked: the server gets the
-  // number of accounts now (sync.ts `countless`; a no-op otherwise). Before the
-  // first check-in of this open, that one does it.
-  useEffect(() => {
-    if (vault.enabled === true && vault.locked === false && firstBillingSyncDone.current) void syncBilling();
-  }, [vault.enabled, vault.locked]);
-
-  // The daily billing check-in, after the list is on screen — never before it.
-  // A purchase started from this install is looked for on every open for a
-  // day, and again whenever this page comes back into view: in the side panel
-  // or the floating window the person returns here from the checkout tab.
-  useEffect(() => {
-    const run = async () => {
-      await syncBilling({ force: await hasPendingCheckout() });
-      firstBillingSyncDone.current = true;
-      await settleHeldAdd();
-      // A free cloud backup trial that ended since the last open: said once, in
-      // full; and an add's ask, an hour on.
-      trialCheckedAt.current = Date.now();
-      await onOpenAfterTrial(trialBusy);
-    };
-    const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
-    const handle = idle ? idle(() => void run()) : window.setTimeout(() => void run(), 500);
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return;
-      void hasPendingCheckout().then(pending => {
-        if (pending) void syncBilling({ force: true });
-      });
-      // The side panel or the floating window, left open for hours: coming
-      // back to it is an open too, for the trial's ask an hour after an add.
-      if (firstBillingSyncDone.current && Date.now() - trialCheckedAt.current > 10 * 60_000) {
-        trialCheckedAt.current = Date.now();
-        void onOpenAfterTrial(trialBusy);
-      }
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onVisible);
-    return () => {
-      if (!idle) window.clearTimeout(handle);
-      document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('focus', onVisible);
-    };
-  }, []);
 
   // Opens the settings panel rather than exporting straight away: since 1.10.0
   // the user has to choose between a password-protected and a plain file, and
   // silently writing the plain one would undo the vault for anyone who enabled it.
-  /** The header's cloud: Settings, scrolled to cloud backup. */
-  const openCloudBackup = () => {
-    setSettingsTab('backup');
-    setShowSettings(true);
-    // After the panel has rendered: it is not in the page until then.
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => document.getElementById('cloud-backup')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
-    );
-  };
 
   const handleBackupFromReminder = () => {
     // Export is the first thing on that tab.
@@ -2106,31 +1680,11 @@ function App() {
   };
 
   useEffect(() => {
-    // Every reading lands here, not only the one taken on open: the side panel
-    // and the floating window stay open for days, and watchClock goes on
-    // measuring for them — again after a failure, when the network returns,
-    // when the page is shown. Read once on mount, the banner and the Settings
-    // line described the clock as it was when the page opened, and a failed
-    // check on open left them saying "unknown" for good.
-    let cancelled = false;
-    const stopWatching = watchClock((result) => {
-      if (cancelled) return;
-      setClockStatus(clockStatusOf(result));
-      noticeFor(result)
-        .then((notice) => {
-          if (!cancelled) setTimeOffsetSec(notice);
-        })
-        .catch(() => {});
+    void loadTimeOffset().catch(() => {});
+    return subscribeTimeOffset(() => {
+      if (getTimeOffsetMs() !== 0) return;
+      setClockStatus(previous => previous?.corrected ? null : previous);
     });
-    // Restore any persisted clock correction first so codes are already adjusted,
-    // then run the network re-check which refines/clears it and decides the notice.
-    loadTimeOffset()
-      .then(() => checkTimeSync())
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-      stopWatching();
-    };
   }, []);
 
   // Which site to suggest an account for, and where that comes from differs by
@@ -2199,7 +1753,7 @@ function App() {
   // own, so there is nothing here to leak.
   if (vault.enabled === true && vault.locked) {
     return (
-      <div style={rootSizeStyle(HOST, popupSize, paywallOpen || backupOfferOpen)} className={`overflow-hidden flex flex-col ${rootTheme}`}>
+      <div style={rootSizeStyle(HOST, popupSize, false)} className={`overflow-hidden flex flex-col ${rootTheme}`}>
         <div className="flex-1 flex flex-col bg-white dark:bg-dark-900 overflow-hidden">
           <div className="bg-white dark:bg-dark-900 border-b border-gray-200 dark:border-dark-700 p-4">
             <div className="flex items-center justify-between">
@@ -2235,8 +1789,6 @@ function App() {
           )}
           <SupportFooter language={language} onLanguageChange={handleLanguageChange} />
           <FeedbackHost />
-          <PaywallHost language={language} />
-          <BackupOfferHost language={language} />
         </div>
       </div>
     );
@@ -2247,12 +1799,7 @@ function App() {
   const behindOverlay = (overlayOpen ? { inert: '' } : {}) as { inert?: string };
 
   return (
-    // Held at its greatest height while Settings or the paywall is open: the
-    // paywall lays itself out by the window's height, and the list's popup —
-    // as tall as its accounts — showed it smaller than Settings' did (owner,
-    // 2026-12-11: "different styles from the list and from Settings"). The
-    // free trial's offer too: it has its own compact layout for short windows.
-    <div style={rootSizeStyle(HOST, popupSize, showSettings || paywallOpen || backupOfferOpen)} className={`overflow-hidden flex flex-col ${rootTheme}`}>
+    <div style={rootSizeStyle(HOST, popupSize, showSettings)} className={`overflow-hidden flex flex-col ${rootTheme}`}>
       <div data-ui="app-column" className="flex-1 flex flex-col bg-white dark:bg-dark-900 overflow-hidden">
       {/* display:contents, so this changes nothing about the layout and only
           carries `inert` for everything a full-screen view covers. It has to
@@ -2327,35 +1874,7 @@ function App() {
             </h1>
           </div>
           <div className="flex items-center gap-1 flex-shrink-0">
-            {/* The server's notifications (NotificationBell), there only while
-                one of them is for this install — the server decides who, new
-                installs included. Not inside a branch of the guide, whose
-                title needs the room. With it the icons are four again, and at
-                320px the longest titles end in an ellipsis. */}
-            {/* Cloud backup's state, there only while it is on here: a tick
-                when synced, like Google Authenticator's cloud. Opens Settings
-                at cloud backup. */}
             {!guidePath && (
-              <CloudSyncIndicator
-                language={language}
-                onOpen={openCloudBackup}
-                hasAccounts={accounts.length > 0}
-                accountCount={accounts.length}
-                tipAllowed={!showSettings && !paywallOpen && !backupOfferOpen && !showVaultSetup && !showTransfer}
-                onShown={setHeaderCloudShown}
-                expected={headerCloudShown}
-              />
-            )}
-            {!guidePath && (
-              <NotificationBell language={language} offersVault={offersVault} onVault={() => setShowVaultSetup(true)} />
-            )}
-            {/* Not while a branch of the guide is open: someone following steps
-                with a phone in the other hand is not choosing a theme, and the
-                title — a whole sentence there — needs the room. Help and
-                Settings stay: the steps send people to both. Nor while the
-                cloud is there (owner, 2026-12-11): it takes this place, and the
-                theme stays in Settings → General. */}
-            {!guidePath && !headerCloudShown && (
               <button
                 data-ui="theme-toggle"
                 onClick={handleThemeToggle}
@@ -2428,7 +1947,7 @@ function App() {
           <div className="text-xs text-yellow-800 dark:text-yellow-300 flex-1">
             <div>
               {t(
-                clockStatus && !clockStatus.corrected ? 'warning.clockOffUncorrected' : 'warning.clockOff',
+                !clockStatus?.corrected ? 'warning.clockOffUncorrected' : 'warning.clockOff',
                 Math.max(1, Math.round(timeOffsetSec / 60))
               )}
             </div>
@@ -2489,27 +2008,7 @@ function App() {
               section into the tab it belongs to, not into a fifth tab. */}
           <SettingsTabs label={t('header.settings')} idBase="settings" tabs={settingsTabs} value={settingsTab} onChange={setSettingsTab} />
           <div ref={settingsScrollRef} className="flex-1 overflow-y-auto p-4 space-y-5">
-            {/* Above the tab's own sections, whichever tab is up, when the
-                server's banner stands here (ServerBanner). Outside the panels:
-                inside one it would be shown, and counted as shown, once per tab. */}
-            {!trialLines.quiet && (
-              <ServerBanner
-                language={language}
-                place="settings"
-                offersVault={offersVaultBanner}
-                hasAccounts={accounts.length > 0}
-                onVault={() => setShowVaultSetup(true)}
-                onPhone={() => setShowTransfer(true)}
-              />
-            )}
-
-            {/* What the gear opens on, and it is the extension itself: its
-                language, how it looks, what the list shows, the window it opens
-                in, the clock. The Pro card leads it when there is something to
-                say — it led the whole screen before. */}
             <SettingsPanel idBase="settings" id="general" label={settingsTabLabel.general} active={settingsTab === 'general'}>
-              {/* First, and only when there is something to say (see ProSettings). */}
-              <ProSettings language={language} />
 
               {/* The language, as a setting. It was only the globe and two
                   letters in the footer. On 2026-11-30 one active install in ten
@@ -2674,7 +2173,9 @@ function App() {
                   hint={
                     clockChecking
                       ? t('settings.clockChecking')
-                      : clockStatus === null || clockStatus.state === 'unknown'
+                      : clockStatus === null
+                        ? undefined
+                        : clockStatus.state === 'unknown'
                         ? t('settings.clockUnknown')
                         : clockStatus.state === 'ok'
                           ? t('settings.clockOk')
@@ -2688,9 +2189,9 @@ function App() {
                       onClick={async () => {
                         setClockChecking(true);
                         try {
-                          const status = await recheckClock();
-                          setClockStatus(status);
-                          setTimeOffsetSec(await getTimeSyncNotice());
+                          const result = await remeasure();
+                          setClockStatus(clockStatusOf(result));
+                          setTimeOffsetSec(await noticeFor(result));
                         } finally {
                           setClockChecking(false);
                         }
@@ -2738,8 +2239,6 @@ function App() {
                   <ExportImport
                     onImportComplete={() => {
                       reload();
-                      // An import is an add too: the trial's ask waits an hour from it.
-                      noteAdded();
                     }}
                     onExportComplete={() => setShowBackupReminder(false)} language={language} />
                 </div>
@@ -2747,16 +2246,8 @@ function App() {
                 {/* Always here, whatever state the list is in: the copies are most
                     useful to someone who knew about them before they needed them. */}
                 <RestoreBackups backups={backups} language={language} onRestored={handleRestored} />
-                <div id="cloud-backup" className="scroll-mt-2">
-                  <CloudBackupSettings language={language} onRestored={handleRestored} />
-                </div>
               </SettingsSection>
 
-              {/* Getting the accounts onto something else — a different thing
-                  from a copy kept in case, which is the card above. They were
-                  one card: "Add to phone" sat between Export and the automatic
-                  copies, and Chrome's sync under cloud backup, where it read as
-                  a part of it. */}
               <SettingsSection title={t('settings.sectionDevices')}>
                 <div className="p-3">
                   <button type="button" onClick={() => setShowTransfer(true)} className={`${settingsButton.secondary} w-full py-2`}>
@@ -2940,34 +2431,6 @@ function App() {
           )
         ) : (
           <div data-ui="account-list" className="bg-white dark:bg-dark-800 pb-20">
-            {/* The server's banner, when it stands over the accounts. Not in a
-                filtered view, where it would push the result down, and not
-                under the What's New modal, which is an ask of its own. Nor
-                under the password offer or the backup reminder: one ask at a
-                time over the codes — the offer comes at most three times and
-                "Not now" puts it off for two weeks, so the banner's turn comes. */}
-            {/* The free cloud backup trial's last days: when it ends, and the
-                way to keep it (BackupTrialBits). */}
-            {!isFiltered && whatsNewVersion === null && trialLines.ending && (
-              <TrialEndingLine language={language} due={trialLines.ending} onClose={trialLines.closeEnding} />
-            )}
-            {/* Once it is over: only while some account is outside the frozen copy. */}
-            {!isFiltered && whatsNewVersion === null && !showBackupReminder && !trialLines.ending && trialLines.lapsed && (
-              <LapsedLine language={language} lapsed={trialLines.lapsed} onClose={trialLines.closeLapsed} />
-            )}
-            {!isFiltered && whatsNewVersion === null && codeTipVisible && (
-              <CodeRejectedTip language={language} onClose={dismissCodeTip} />
-            )}
-            {!isFiltered && whatsNewVersion === null && !vaultPromptVisible && !showBackupReminder && !trialLineDue && !trialLines.quiet && !codeTipVisible && (
-              <ServerBanner
-                language={language}
-                place="accounts"
-                offersVault={offersVaultBanner}
-                hasAccounts={accounts.length > 0}
-                onVault={() => setShowVaultSetup(true)}
-                onPhone={() => setShowTransfer(true)}
-              />
-            )}
             {suggestedAccounts.length > 0 && (
               <>
                 {/* AccountCard must stay the last child so its own `last:after:hidden`
@@ -3043,17 +2506,6 @@ function App() {
                 onToggleSelect={handleToggleSelect}
               />
             ))}
-            {/* At most one card under the list: the review ask, while it is due.
-                It retires permanently once taken — an ask that stayed below
-                someone's codes would read as an ad break.
-
-                Nothing while the "What's New" modal is up: it carries the same
-                pitch, so the card behind it is the identical ask twice on one
-                screen — and on the 1.11.0 rollout that modal opens for everyone
-                at once. */}
-            {!isFiltered && whatsNewVersion === null && showReviewPrompt && (
-              <ReviewPrompt language={language} onRate={handleRate} onSnooze={handleSnoozeReview} />
-            )}
           </div>
         )}
       </div>
@@ -3076,10 +2528,6 @@ function App() {
               // chrome://extensions means leaving the popup to answer.
               <p className="select-text whitespace-nowrap text-[11px] text-gray-500 dark:text-gray-400">
                 {t('settings.version', APP_VERSION)}
-                <span aria-hidden="true"> · </span>
-                <button onClick={handleRate} className="underline hover:text-gray-600 dark:hover:text-gray-300">
-                  {t('settings.rateUs')}
-                </button>
               </p>
             ) : undefined
           }
@@ -3210,7 +2658,6 @@ function App() {
                     icon: Camera,
                     onSelect: () => {
                       setAddMenuAt(null);
-                      void reportAddStep('qr', 'camera_page');
                       void chrome.tabs.create({ url: chrome.runtime.getURL('scan.html') });
                     },
                   },
@@ -3249,7 +2696,6 @@ function App() {
                     icon: FileUp,
                     onSelect: () => {
                       setAddMenuAt(null);
-                      void reportAddStep('import', 'add_menu');
                       handleImportClick();
                     },
                   },
@@ -3258,7 +2704,6 @@ function App() {
                     icon: ClipboardPaste,
                     onSelect: () => {
                       setAddMenuAt(null);
-                      void reportAddStep('paste', 'add_menu');
                       void handlePasteLinks();
                     },
                   },
@@ -3361,20 +2806,8 @@ function App() {
         />
       )}
 
-      {/* Move to phone, from the iPhone banner (ServerBanner, action phone) */}
       {showTransfer && <TransferModal language={language} onClose={() => setShowTransfer(false)} />}
 
-      {/* What's New Modal */}
-      {whatsNewVersion && (
-        <UpdateModal
-          version={whatsNewVersion}
-          language={language}
-          onClose={handleCloseWhatsNew}
-          reviewDismissed={reviewDismissed}
-          onRate={handleRate}
-          onSnoozeReview={handleSnoozeReview}
-        />
-      )}
 
 
       {/* Hidden Import Input */}
@@ -3387,8 +2820,6 @@ function App() {
       />
 
       <FeedbackHost />
-      <PaywallHost language={language} />
-      <BackupOfferHost language={language} />
       </div>
     </div>
   );

@@ -83,9 +83,7 @@ test('adding a passkey with Windows Hello that has no PRF says what to do, and w
   await expect(page.getByText(GENERIC)).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('register-no-prf-windows.png') });
 
-  await expect.poll(() => queuedPasskeyEvents(page)).toEqual([
-    expect.objectContaining({ n: 'passkey_fail', p: { mode: 'register', reason: 'no_prf', left_behind: true } }),
-  ]);
+  expect(await queuedPasskeyEvents(page)).toEqual([]);
   expect(pageErrors).toEqual([]);
 });
 
@@ -104,8 +102,6 @@ test('unlocking with Windows Hello that has no PRF says the same, without a pass
   await expect(page.getByText(LEFT_BEHIND)).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('unlock-no-prf-windows.png') });
 
-  await expect.poll(() => queuedPasskeyEvents(page)).toEqual([
-    expect.objectContaining({ n: 'passkey_fail', p: { mode: 'unlock', reason: 'no_prf' } }),
-  ]);
+  expect(await queuedPasskeyEvents(page)).toEqual([]);
   expect(pageErrors).toEqual([]);
 });

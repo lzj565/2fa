@@ -38,14 +38,6 @@ interface StoredOffset {
 export const OFFSET_MAX_AGE_MS = 5 * 60 * 1000;
 
 /**
- * A page that stays open — the side panel, the floating window — asks for a
- * new measurement this long into a correction's life, so a healthy one is
- * renewed before it lapses instead of codes flickering to the uncorrected
- * value and back. The minute of slack is twenty times the fetch timeout.
- */
-const OFFSET_REFRESH_AFTER_MS = 4 * 60 * 1000;
-
-/**
  * Wall and monotonic clocks disagreeing by more than this since a measurement
  * means the wall clock was stepped, and whatever we measured against it is
  * gone. Matches the deadzone below which time-sync.ts does not correct at all:
@@ -81,18 +73,9 @@ let offsetMeasured: SteadyStamp | null = null;
 // Whether this page took that measurement itself, and has had the monotonic
 // clock running under it ever since. See keepWitnessedTimeOffset.
 let offsetWitnessed = false;
-// The measurement a renewal has already been asked for. Once per measurement:
-// a renewal that fails leaves the same one in force, and asking again on every
-// read — once a second per page — hammered the time sources for the whole
-// last minute of its life. Retrying a failure is time-sync's job, on a backoff.
-let renewalAskedFor: SteadyStamp | null = null;
-
 // A correction that was in force has just lapsed, and the measurement that
 // would replace it is under way. See isTimeOffsetPending.
 let pendingTimer: ReturnType<typeof setTimeout> | null = null;
-
-let refreshOffset: (() => Promise<unknown>) | null = null;
-let refreshing = false;
 
 const offsetListeners = new Set<() => void>();
 let notifyQueued = false;
@@ -128,33 +111,8 @@ export function subscribeTimeOffset(listener: () => void): () => void {
   return () => void offsetListeners.delete(listener);
 }
 
-/**
- * Who to ask for a new measurement when a correction is about to lapse.
- * time-sync.ts registers itself; this module cannot import it, since it
- * imports us.
- */
-export function setTimeOffsetRefresher(refresh: (() => Promise<unknown>) | null): void {
-  refreshOffset = refresh;
-}
-
-function requestRefresh(): void {
-  if (!refreshOffset || refreshing) return;
-  refreshing = true;
-  refreshOffset()
-    .catch(() => {})
-    .finally(() => {
-      refreshing = false;
-      settleTimeOffset();
-    });
-}
-
-/**
- * A correction that was being applied is gone, and a measurement to replace it
- * is on its way. Only with somebody to take that measurement: without one
- * there is nothing to wait for.
- */
-function markPending(): void {
-  if (!refreshOffset) return;
+/** Only an explicit clock check may delay a code. */
+export function markPending(): void {
   if (pendingTimer) clearTimeout(pendingTimer);
   pendingTimer = setTimeout(settleTimeOffset, PENDING_MAX_MS);
   notifyOffsetChanged();
@@ -246,20 +204,10 @@ export function getTimeOffsetMs(): number {
 
   const age = steadyAgeOf(offsetMeasured, CLOCK_JUMP_TOLERANCE_MS);
   if (age === null || age > OFFSET_MAX_AGE_MS) {
-    // The clock was stepped since we measured it, or the measurement is too old
-    // to vouch for it. Fall back to the local clock and measure again — and
-    // say so, since until that measurement lands the local clock is the one
-    // thing we know was wrong a few minutes ago.
     clearOffset();
-    markPending();
-    requestRefresh();
     return 0;
   }
 
-  if (age >= OFFSET_REFRESH_AFTER_MS && renewalAskedFor !== offsetMeasured) {
-    renewalAskedFor = offsetMeasured;
-    requestRefresh();
-  }
   return timeOffsetMs;
 }
 
@@ -324,12 +272,6 @@ export async function loadTimeOffset(): Promise<void> {
     // Stale, malformed, or a bare number from an older version: trust the local
     // clock again and drop the record so it cannot be resurrected.
     setTimeOffsetMs(0);
-    // A dated one that expired means this clock needed correcting the last
-    // time anyone looked, and the caller is about to look again: say so for
-    // the second that takes, rather than draw the codes most likely to be
-    // wrong. An undated one is of unknown age — years, as likely as minutes —
-    // and does not earn the wait.
-    if (dated && (record as StoredOffset).ms !== 0) markPending();
     if (record !== undefined) {
       await chrome.storage.local.remove(OFFSET_STORAGE_KEY).catch(() => {});
     }

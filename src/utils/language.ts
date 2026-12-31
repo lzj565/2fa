@@ -69,19 +69,6 @@ export function matchLanguage(tag: string | null | undefined): Language {
 }
 
 /**
- * The language the server words its texts in for an interface language.
- *
- * It knows the primary subtag only (paywall, banners and notifications are
- * written per `zh`, not per script), and answers a `zh-TW` install in `zh`.
- * Those words are shown — Simplified in a Traditional interface, which a
- * reader of Traditional can read — rather than counted as another language's
- * and dropped, or asked for again on every open.
- */
-export function serverTextLanguage(language: string): string {
-  return language.toLowerCase().split(/[-_]/)[0];
-}
-
-/**
  * Which language to open in when the user has never picked one.
  *
  * Twenty translated interfaces were reachable only from a dropdown nobody had

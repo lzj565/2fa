@@ -8,10 +8,9 @@
 
 const SYNC_ENABLED_KEY = 'syncEnabled';
 
-/** On by default: most people expect their accounts on their other machines. */
 export async function isSyncEnabled(): Promise<boolean> {
   const result = await chrome.storage.local.get(SYNC_ENABLED_KEY);
-  return result[SYNC_ENABLED_KEY] !== false;
+  return result[SYNC_ENABLED_KEY] === true;
 }
 
 export async function setSyncPreference(enabled: boolean): Promise<void> {

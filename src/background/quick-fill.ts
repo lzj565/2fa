@@ -11,16 +11,14 @@ import type { Account } from '@/types';
 import { getAccounts } from '@/utils/storage';
 import { noteVaultActivity, VaultLockedError } from '@/utils/vault';
 import { getFillCandidate, hostnameOf, recordAccountUsage } from '@/utils/suggestions';
-import { checkSite, countCodeUse } from '@/utils/site-check';
+import { checkSite } from '@/utils/site-check';
 import { loadTimeOffset, tryGenerateTOTP } from '@/utils/totp';
-import { checkTimeSync } from '@/utils/time-sync';
 import { isQuickFillEnabled, noteFillRequest, notePickPrompt } from '@/utils/quick-fill';
 import { getOpenMode } from '@/utils/open-mode';
 import { openAppFor, openSidePanelInGesture } from './open-mode';
 import { detectLanguage, matchLanguage, type Language } from '@/utils/language';
 import { executeFill, injectFill as inject, MIN_REMAINING_SEC } from './quick-fill-inject';
 import { workerT, type WorkerKey } from './strings';
-import { reportCodeUsed } from '@/billing/onboarding';
 
 export const MENU_ID = 'quick-fill';
 /**
@@ -197,15 +195,7 @@ export async function runQuickFill(invocation: Invocation, panel: Promise<boolea
     return;
   }
 
-  // The stored correction alone is not enough. Quick fill never opened the
-  // popup, so nothing here ever measured the clock: a correction taken before
-  // the OS fixed it was filled into sign-in forms, as a confidently wrong code,
-  // for as long as the record lived. checkTimeSync answers from the cache while
-  // a measurement is recent — the common case, and free — and otherwise
-  // measures, costing at most its fetch timeout; a measurement that fails
-  // leaves the local clock in charge rather than an unvouched-for correction.
   await loadTimeOffset();
-  await checkTimeSync().catch(() => {});
   let totp = tryGenerateTOTP(account);
   if (totp && totp.remaining <= MIN_REMAINING_SEC) {
     await new Promise<void>(resolve => setTimeout(resolve, totp!.remaining * 1000 + 250));
@@ -241,8 +231,6 @@ export async function runQuickFill(invocation: Invocation, panel: Promise<boolea
   if (hostname && outcome !== 'skipped') {
     await recordAccountUsage(hostname, account.id, 'site').catch(() => {});
   }
-  if (outcome === 'filled' || outcome === 'copied') void reportCodeUsed(outcome === 'filled' ? 'fill' : 'copy');
-  if (outcome === 'filled' || outcome === 'copied') void countCodeUse(copyOnly ? 'copy' : 'fill', hostname, account, false);
 }
 
 /**

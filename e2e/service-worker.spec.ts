@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // The service worker starts clean in real Chrome.
 //
 // The unit suite cannot see this: under Node the worker's imports all resolve
@@ -58,23 +59,26 @@ test('the service worker starts without errors', async ({ context, extensionId, 
   expect(consoleErrors, 'console errors from the worker').toEqual([]);
 });
 
-// The time on "add your first account" ends when the popup closes, and only the
-// worker can see that: the popup's port to it drops. Under Node the port is a
-// fake; here it is Chrome's, closing a real page.
-test('closing the popup on the first-run screen reports how long it was up', async ({ context, extensionId, serviceWorker }) => {
-  const queued = () =>
-    serviceWorker.evaluate(async () => {
-      const found = (await chrome.storage.local.get('billingEvents')).billingEvents as { n: string; p?: Record<string, unknown> }[] | undefined;
-      return (found ?? []).filter((e) => e.n === 'onboard_leave').map((e) => e.p);
-    });
-
+test('first run stays local and does not register an installation', async ({ context, extensionId, serviceWorker }) => {
+  const key = await serviceWorker.evaluate(() => chrome.runtime.getManifest().key);
+  const digest = createHash('sha256').update(Buffer.from(key!, 'base64')).digest('hex');
+  const expectedId = digest.slice(0, 32).replace(/./g, x => String.fromCharCode(97 + parseInt(x, 16)));
+  expect(extensionId).toBe(expectedId);
+  const requests: string[] = [];
+  context.on('request', request => {
+    if (/^https?:/.test(request.url())) requests.push(request.url());
+  });
   const popup = await openPage(context, extensionId, 'popup.html');
   await expect(popup.getByRole('button', { name: "I'm turning on 2FA for a site" })).toBeVisible();
   await popup.waitForTimeout(2_200);
   await popup.close();
-
-  await expect.poll(queued, { timeout: 5_000 }).toHaveLength(1);
-  const [leave] = await queued();
-  expect(leave?.end).toBe('close');
-  expect(leave?.secs).toBeGreaterThanOrEqual(2);
+  const state = await serviceWorker.evaluate(async () => ({
+    keys: Object.keys(await chrome.storage.local.get(null)),
+    sync: await chrome.storage.sync.get(null),
+    external: chrome.runtime.getManifest().externally_connectable,
+  }));
+  expect(state.keys.filter(k => /billing|codeSitesDaily|openCount|cloudBackup/i.test(k))).toEqual([]);
+  expect(state.sync).toEqual({});
+  expect(state.external).toBeUndefined();
+  expect(requests).toEqual([]);
 });

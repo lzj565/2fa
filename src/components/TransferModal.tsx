@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, Smartphone } from 'lucide-react';
+import { AlertTriangle, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ModalHeader } from './ModalHeader';
 import type { Account } from '@/types';
 import { accountLabel } from '@/utils/account-label';
@@ -7,7 +7,6 @@ import { createT, type Language } from '@/utils/i18n';
 import { getAccounts } from '@/utils/storage';
 import { buildTransferCodes, type TransferPlan } from '@/utils/transfer-qr';
 import { drawQR, type QRDrawing } from '@/utils/qr-encode';
-import { markPhoneMoved, phoneAppUrl } from '@/utils/phone-app';
 
 interface TransferModalProps {
   language: Language;
@@ -22,7 +21,7 @@ interface TransferModalProps {
  * second shows the codes one at a time, numbered, with the accounts each holds
  * named under it, so a person half-way through knows what the phone has and
  * what it still lacks. The codes are Google Authenticator's export format (see
- * utils/transfer-qr.ts), so the phone can run any authenticator, ours included.
+ * utils/transfer-qr.ts), so the phone can run a compatible authenticator.
  *
  * Nothing is written or sent anywhere: the codes exist only on this screen.
  */
@@ -37,21 +36,6 @@ export function TransferModal({ language, onClose }: TransferModalProps) {
   /** After the last code: what to check on the phone, before the window closes. */
   const [finished, setFinished] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  // For a phone with no app yet: our address that sends it to the App Store.
-  const [appQr, setAppQr] = useState<QRDrawing | null>(null);
-
-  useEffect(() => {
-    const url = phoneAppUrl();
-    if (!url) return;
-    let alive = true;
-    drawQR(url)
-      .then(drawing => alive && setAppQr(drawing))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   useEffect(() => {
     let alive = true;
     getAccounts()
@@ -145,54 +129,7 @@ export function TransferModal({ language, onClose }: TransferModalProps) {
             <p className="text-sm text-gray-600 dark:text-gray-400">{t('transfer.empty')}</p>
           ) : !plan ? (
             <div className="space-y-3">
-              {/* With a phone app to offer: why move at all, then the two
-                  steps by number — the app's QR code is step 1 and says what
-                  it is, the accounts' codes are step 2. Unnumbered, the first
-                  code on the screen was scanned as if it were the accounts. */}
-              {appQr ? (
-                <>
-                  <div className="rounded-xl bg-gradient-to-br from-accent-600 to-accent-700 p-4 text-white">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/25">
-                        <Smartphone size={20} aria-hidden />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold leading-snug">{t('transfer.heroTitle')}</p>
-                        <p className="mt-0.5 text-xs leading-relaxed text-white/85">{t('transfer.heroText')}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg border border-gray-200 bg-white p-3 dark:border-dark-600 dark:bg-dark-900">
-                    <p className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
-                      <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-accent-600 text-[11px] font-semibold text-white">1</span>
-                      {t('transfer.step1')}
-                    </p>
-                    <div className="mt-2.5 flex items-center gap-3">
-                      <div className="w-[96px] flex-shrink-0 rounded-md bg-white p-1.5 ring-1 ring-gray-200">
-                        <svg
-                          viewBox={`0 0 ${appQr.size} ${appQr.size}`}
-                          shapeRendering="crispEdges"
-                          className="block h-auto w-full text-black"
-                          role="img"
-                          aria-label={t('transfer.step1Text')}
-                        >
-                          <path d={appQr.path} fill="currentColor" />
-                        </svg>
-                      </div>
-                      <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-400">{t('transfer.step1Text')}</p>
-                    </div>
-                  </div>
-
-                  <p className="flex items-center gap-2 px-1 pt-1 text-sm font-medium text-gray-900 dark:text-gray-100">
-                    <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-accent-600 text-[11px] font-semibold text-white">2</span>
-                    {t('transfer.step2')}
-                  </p>
-                  <p className="px-1 text-xs leading-relaxed text-gray-600 dark:text-gray-400">{t('transfer.step2Text')}</p>
-                </>
-              ) : (
                 <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-400">{t('transfer.intro')}</p>
-              )}
 
               <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-900/40 dark:bg-amber-900/20 dark:text-amber-200">
                 <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
@@ -326,8 +263,6 @@ export function TransferModal({ language, onClose }: TransferModalProps) {
                       return;
                     }
                     setFinished(true);
-                    // The iPhone banner over the list stops asking (ServerBanner).
-                    void markPhoneMoved();
                   }}
                   className={primary}
                 >
