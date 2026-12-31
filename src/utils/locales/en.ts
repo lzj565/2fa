@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "{0, plural, one {# account in an automatic copy} other {# accounts in an automatic copy}}",
   "restore.offerBody": "Taken {0}, on this device. They can be put back.",
   "restore.offerAction": "Restore {0, plural, one {# account} other {# accounts}}",
+  "edit.replaceSecret": "Change secret key",
+  "edit.replaceHint": "Paste the new key from your service. Saving will use it to generate codes.",
   "edit.secretHint": "This key can't produce codes. Paste the correct one from the service's 2FA setup page.",
   "edit.secretDuplicate": "Another account already uses this key.",
   "accounts.notFound": "This account no longer exists — it was removed in another window.",

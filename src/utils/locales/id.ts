@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "{0} akun dalam salinan otomatis",
   "restore.offerBody": "Dibuat {0}, di perangkat ini. Bisa dikembalikan.",
   "restore.offerAction": "Pulihkan {0} akun",
+  "edit.replaceSecret": "Ubah kunci",
+  "edit.replaceHint": "Tempel kunci baru dari layanan. Setelah disimpan, kunci ini akan digunakan untuk membuat kode.",
   "edit.secretHint": "Kunci ini tidak dapat menghasilkan kode. Tempel kunci yang benar dari halaman penyiapan 2FA layanan tersebut.",
   "edit.secretDuplicate": "Akun lain sudah menggunakan kunci ini.",
   "accounts.notFound": "Akun ini sudah tidak ada — akun dihapus di jendela lain.",

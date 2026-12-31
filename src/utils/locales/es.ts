@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "{0, plural, one {# cuenta} many {# de cuentas} other {# cuentas}} en una copia automática",
   "restore.offerBody": "Hecha {0}, en este dispositivo. Se pueden recuperar.",
   "restore.offerAction": "Restaurar {0, plural, one {# cuenta} many {# de cuentas} other {# cuentas}}",
+  "edit.replaceSecret": "Cambiar clave",
+  "edit.replaceHint": "Pega la nueva clave del servicio. Al guardar, se usará para generar códigos.",
   "edit.secretHint": "Esta clave no puede generar códigos. Pega la correcta desde la página de configuración de 2FA del servicio.",
   "edit.secretDuplicate": "Otra cuenta ya usa esta clave.",
   "accounts.notFound": "Esta cuenta ya no existe: se eliminó en otra ventana.",

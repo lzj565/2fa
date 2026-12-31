@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "{0, plural, one {# konto} other {# konton}} i en automatisk kopia",
   "restore.offerBody": "Togs {0}, på den här enheten. De kan hämtas tillbaka.",
   "restore.offerAction": "Återställ {0, plural, one {# konto} other {# konton}}",
+  "edit.replaceSecret": "Ändra nyckel",
+  "edit.replaceHint": "Klistra in den nya nyckeln från tjänsten. När du sparar används den för att skapa koder.",
   "edit.secretHint": "Den här nyckeln kan inte ge några koder. Klistra in rätt nyckel från tjänstens sida för 2FA-inställning.",
   "edit.secretDuplicate": "Ett annat konto använder redan den här nyckeln.",
   "accounts.notFound": "Det här kontot finns inte längre — det togs bort i ett annat fönster.",

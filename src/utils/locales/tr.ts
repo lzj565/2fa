@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "Otomatik kopyada {0, plural, one {# hesap} other {# hesap}}",
   "restore.offerBody": "Bu cihazda {0} alındı. Geri getirilebilirler.",
   "restore.offerAction": "{0, plural, one {# hesabı} other {# hesabı}} geri yükle",
+  "edit.replaceSecret": "Anahtarı değiştir",
+  "edit.replaceHint": "Hizmetin verdiği yeni anahtarı yapıştırın. Kaydettikten sonra kodlar bu anahtarla oluşturulur.",
   "edit.secretHint": "Bu anahtar kod üretemiyor. Doğrusunu hizmetin 2FA kurulum sayfasından yapıştırın.",
   "edit.secretDuplicate": "Bu anahtarı zaten başka bir hesap kullanıyor.",
   "accounts.notFound": "Bu hesap artık yok — başka bir pencerede kaldırıldı.",

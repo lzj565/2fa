@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "自动备份中有 {0} 个账户",
   "restore.offerBody": "{0}在本设备上创建，可以恢复回来。",
   "restore.offerAction": "恢复 {0} 个账户",
+  "edit.replaceSecret": "修改密钥",
+  "edit.replaceHint": "请粘贴服务方提供的新密钥。保存后将使用新密钥生成验证码。",
   "edit.secretHint": "此密钥无法生成验证码。请从该服务的两步验证设置页面粘贴正确的密钥。",
   "edit.secretDuplicate": "另一个账户已在使用此密钥。",
   "accounts.notFound": "此账户已不存在——它已在另一个窗口中被删除。",

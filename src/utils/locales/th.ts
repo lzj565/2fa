@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "มี {0} บัญชีในสำเนาอัตโนมัติ",
   "restore.offerBody": "สร้างเมื่อ{0} บนอุปกรณ์นี้ กู้คืนกลับมาได้",
   "restore.offerAction": "กู้คืน {0} บัญชี",
+  "edit.replaceSecret": "เปลี่ยนคีย์",
+  "edit.replaceHint": "วางคีย์ใหม่จากบริการ หลังบันทึกจะใช้คีย์นี้สร้างรหัส",
   "edit.secretHint": "คีย์นี้สร้างรหัสไม่ได้ วางคีย์ที่ถูกต้องจากหน้าตั้งค่า 2FA ของบริการนั้น",
   "edit.secretDuplicate": "มีบัญชีอื่นใช้คีย์นี้อยู่แล้ว",
   "accounts.notFound": "บัญชีนี้ไม่มีอยู่แล้ว — ถูกลบในหน้าต่างอื่น",

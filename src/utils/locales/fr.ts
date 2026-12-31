@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "{0, plural, one {# compte} many {# de comptes} other {# comptes}} dans une copie automatique",
   "restore.offerBody": "Faite {0}, sur cet appareil. Ils peuvent être récupérés.",
   "restore.offerAction": "Restaurer {0, plural, one {# compte} many {# de comptes} other {# comptes}}",
+  "edit.replaceSecret": "Modifier la clé",
+  "edit.replaceHint": "Collez la nouvelle clé du service. Après enregistrement, elle servira à générer les codes.",
   "edit.secretHint": "Cette clé ne peut pas générer de codes. Collez la bonne depuis la page de configuration 2FA du service.",
   "edit.secretDuplicate": "Un autre compte utilise déjà cette clé.",
   "accounts.notFound": "Ce compte n'existe plus — il a été supprimé dans une autre fenêtre.",

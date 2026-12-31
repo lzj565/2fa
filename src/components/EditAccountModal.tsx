@@ -37,11 +37,13 @@ export function EditAccountModal({ account, onClose, onSave, language, groups = 
   const [error, setError] = useState<string | null>(null);
   // Decided once, from the account the screen was opened for: the field must
   // not lock itself mid-edit the moment the typed key becomes valid.
-  const [secretEditable] = useState(() => needsNewSecret(account));
+  const [needsRepair] = useState(() => needsNewSecret(account));
+  const [replacing, setReplacing] = useState(false);
+  const secretEditable = needsRepair || replacing;
   // Starts from what is stored, not blank — the usual fault is one mistyped
   // character (a 0 for an O, an 8 for a B), and retyping the whole key to fix
   // it is how a second one gets in.
-  const [secret, setSecret] = useState(() => String(account.secret ?? ''));
+  const [secret, setSecret] = useState(() => needsRepair ? String(account.secret ?? '') : '');
   const [secretError, setSecretError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -63,7 +65,7 @@ export function EditAccountModal({ account, onClose, onSave, language, groups = 
     // Checked only once it has been touched: a rename of a broken account is
     // still a rename, and refusing it until the key is fixed would hold the
     // name hostage to a key the user may not have to hand.
-    if (secretEditable && secret !== String(account.secret ?? '')) {
+    if (replacing || (needsRepair && secret !== String(account.secret ?? ''))) {
       const checked = checkReplacementSecret(secret, account.id, accounts, account.type);
       if ('error' in checked) {
         setSecretError(t(checked.error));
@@ -214,7 +216,7 @@ export function EditAccountModal({ account, onClose, onSave, language, groups = 
                       secretError ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'
                     }`}
                   >
-                    {secretError ?? t('edit.secretHint')}
+                    {secretError ?? t(needsRepair ? 'edit.secretHint' : 'edit.replaceHint')}
                   </p>
                 </>
               ) : (
@@ -241,7 +243,21 @@ export function EditAccountModal({ account, onClose, onSave, language, groups = 
                   copy it into another app wanted this instead. In words, not
                   one more icon in the field — nobody guesses that a QR glyph
                   there shows the account rather than scans one. */}
-              {!secretEditable && onShowQr && (
+              {!needsRepair && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReplacing(!replacing);
+                    setSecret('');
+                    setSecretError(null);
+                    setShowSecret(false);
+                  }}
+                  className="mt-1.5 me-3 text-xs font-medium text-accent-600 hover:underline dark:text-accent-300"
+                >
+                  {t(replacing ? 'common.cancel' : 'edit.replaceSecret')}
+                </button>
+              )}
+              {!needsRepair && onShowQr && (
                 <button
                   type="button"
                   onClick={() => onShowQr(account)}

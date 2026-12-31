@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "自動備份中有 {0} 個帳戶",
   "restore.offerBody": "{0}在本裝置上建立，可以還原回來。",
   "restore.offerAction": "還原 {0} 個帳戶",
+  "edit.replaceSecret": "修改金鑰",
+  "edit.replaceHint": "請貼上服務提供的新金鑰。儲存後將使用新金鑰產生驗證碼。",
   "edit.secretHint": "此金鑰無法產生驗證碼。請從該服務的兩步驟驗證設定頁面貼上正確的金鑰。",
   "edit.secretDuplicate": "另一個帳戶已在使用此金鑰。",
   "accounts.notFound": "此帳戶已不存在——它已在另一個視窗中被刪除。",

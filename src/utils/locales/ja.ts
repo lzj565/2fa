@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "自動バックアップに {0} 件のアカウント",
   "restore.offerBody": "この端末で{0}に作成されました。戻すことができます。",
   "restore.offerAction": "{0} 件を復元",
+  "edit.replaceSecret": "秘密鍵を変更",
+  "edit.replaceHint": "サービスが提供する新しい鍵を貼り付けてください。保存後は新しい鍵でコードを生成します。",
   "edit.secretHint": "このキーではコードを生成できません。サービスの2FA設定ページから正しいキーを貼り付けてください。",
   "edit.secretDuplicate": "このキーはすでに別のアカウントで使われています。",
   "accounts.notFound": "このアカウントはもう存在しません。別のウィンドウで削除されました。",

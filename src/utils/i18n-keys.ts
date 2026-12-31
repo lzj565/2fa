@@ -587,6 +587,8 @@ type VaultTranslationKeys = {
   'update.feature.accountQr': string;
   'update.feature.addToPhone': string;
   'update.feature.saferFill': string;
+  'edit.replaceSecret': string;
+  'edit.replaceHint': string;
   'edit.secretHint': string;
   'edit.secretDuplicate': string;
   'accounts.notFound': string;

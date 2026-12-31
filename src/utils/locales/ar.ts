@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "‏{0, plural, zero {لا حسابات} one {حساب واحد} two {حسابان} few {# حسابات} many {# حسابًا} other {# حساب}} في نسخة تلقائية",
   "restore.offerBody": "أُنشئت {0} على هذا الجهاز. يمكن إعادتها.",
   "restore.offerAction": "استعادة {0, plural, zero {# حساب} one {حساب واحد} two {حسابين} few {# حسابات} many {# حسابًا} other {# حساب}}",
+  "edit.replaceSecret": "تغيير المفتاح",
+  "edit.replaceHint": "الصق المفتاح الجديد من الخدمة. بعد الحفظ سيُستخدم لإنشاء الرموز.",
   "edit.secretHint": "لا يمكن لهذا المفتاح إنشاء رموز. الصق المفتاح الصحيح من صفحة إعداد المصادقة الثنائية لدى الخدمة.",
   "edit.secretDuplicate": "هذا المفتاح مستخدم بالفعل في حساب آخر.",
   "accounts.notFound": "هذا الحساب لم يعد موجودًا — فقد حُذف في نافذة أخرى.",

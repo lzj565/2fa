@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "स्वचालित प्रति में {0, plural, one {# खाता} other {# खाते}}",
   "restore.offerBody": "इस डिवाइस पर {0} बनी। इन्हें वापस लाया जा सकता है।",
   "restore.offerAction": "{0, plural, one {# खाता} other {# खाते}} पुनर्स्थापित करें",
+  "edit.replaceSecret": "गुप्त कुंजी बदलें",
+  "edit.replaceHint": "सेवा से मिली नई कुंजी पेस्ट करें। सहेजने के बाद इसी कुंजी से कोड बनेंगे।",
   "edit.secretHint": "इस कुंजी से कोड नहीं बन सकते। सेवा के 2FA सेटअप पेज से सही कुंजी चिपकाएँ।",
   "edit.secretDuplicate": "यह कुंजी पहले से किसी दूसरे खाते में इस्तेमाल हो रही है।",
   "accounts.notFound": "यह खाता अब मौजूद नहीं है — इसे किसी दूसरी विंडो में हटा दिया गया।",

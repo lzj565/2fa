@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "{0, plural, one {# account} other {# accounts}} in een automatische kopie",
   "restore.offerBody": "Gemaakt {0}, op dit apparaat. Ze kunnen terug.",
   "restore.offerAction": "{0, plural, one {# account} other {# accounts}} herstellen",
+  "edit.replaceSecret": "Sleutel wijzigen",
+  "edit.replaceHint": "Plak de nieuwe sleutel van de dienst. Na het opslaan worden hiermee codes gegenereerd.",
   "edit.secretHint": "Met deze sleutel kunnen geen codes worden gemaakt. Plak de juiste van de 2FA-instellingenpagina van de dienst.",
   "edit.secretDuplicate": "Een ander account gebruikt deze sleutel al.",
   "accounts.notFound": "Dit account bestaat niet meer — het is in een ander venster verwijderd.",

@@ -1,23 +1,9 @@
-// Replacing the key of an account whose stored key cannot produce codes.
-//
-// The row for such an account says "Invalid key — edit or remove", and the edit
-// screen used to show the key read-only and save only the name, issuer and
-// group. The one fix the row asked for could not be made: the user's only way
-// out was to delete the account and add it again, losing its name, group and
-// place in the list.
-
 import type { Account } from '@/types';
 import type { TranslationKey } from './i18n';
 import { steamSecretToBase32 } from './import-formats';
 import { cleanSecret, isUsableSecret, validateSecret } from './totp';
 
-/**
- * Whether the edit screen should offer the key for editing.
- *
- * Only for a key that is already unusable. A working key stays read-only: a
- * stray keystroke there would silently turn every code for that account wrong,
- * and nobody finds out until the next sign-in fails.
- */
+/** Open the repair field immediately when the stored key cannot generate codes. */
 export function needsNewSecret(account: Pick<Account, 'secret'>): boolean {
   return !isUsableSecret(account.secret);
 }

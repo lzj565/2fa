@@ -754,3 +754,36 @@ test('the + button asks QR code or manual (or a file, or links), and the form op
   await expect(qrItem).toBeFocused();
   await expect(qrItem).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 });
+
+test('a working key can be replaced explicitly and survives reload', async ({ context, extensionId }) => {
+  const page = await openPage(context, extensionId, 'popup.html');
+  await addAccountByHand(page, 'rotate@example.com');
+  const [original] = await storedAccounts(page);
+  const row = cards(page).first();
+  await row.hover();
+  await row.getByRole('button', { name: 'Edit Account' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit Account' });
+  const key = edit.getByLabel('Secret Key');
+  const change = edit.getByRole('button', { name: 'Change secret key' });
+  const save = edit.getByRole('button', { name: 'Save', exact: true });
+  const replacement = otherSecret(12);
+  await change.click();
+  await key.fill(replacement);
+  await edit.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await change.click();
+  await expect(key).toHaveValue('');
+  await save.click();
+  await expect(key).toHaveAttribute('aria-invalid', 'true');
+  expect((await storedAccounts(page))[0].secret).toBe(SECRET);
+  await key.fill(replacement);
+  await save.click();
+  await expect(edit).toBeHidden();
+  const code = page.getByTestId('account-code');
+  await expect.poll(async () => {
+    const shown = (await code.innerText()).replace(/\s/g, '');
+    return [totp(replacement, Date.now()), totp(replacement, Date.now() - 1500)].includes(shown);
+  }).toBe(true);
+  await page.reload();
+  await expect(cards(page)).toHaveCount(1);
+  expect((await storedAccounts(page))[0]).toMatchObject({ id: original.id, secret: replacement });
+});

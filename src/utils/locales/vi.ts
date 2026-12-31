@@ -502,6 +502,8 @@ const strings: TranslationStrings = {
   "restore.offerTitle": "{0} tài khoản trong một bản sao tự động",
   "restore.offerBody": "Được tạo {0}, trên thiết bị này. Có thể lấy lại.",
   "restore.offerAction": "Khôi phục {0} tài khoản",
+  "edit.replaceSecret": "Đổi khóa",
+  "edit.replaceHint": "Dán khóa mới do dịch vụ cung cấp. Sau khi lưu, mã sẽ được tạo bằng khóa mới.",
   "edit.secretHint": "Khóa này không thể tạo mã. Hãy dán khóa đúng từ trang thiết lập 2FA của dịch vụ.",
   "edit.secretDuplicate": "Một tài khoản khác đã dùng khóa này.",
   "accounts.notFound": "Tài khoản này không còn nữa — nó đã bị xóa ở một cửa sổ khác.",
